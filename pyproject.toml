@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "muscriptor2sky-skill"
+version = "1.0.0"
+description = "把视频链接或音频直接变成光遇 15 键琴谱（AI skill）"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "eeesssr" }]
+keywords = [
+    "sky-children-of-the-light",
+    "skystudio",
+    "sky-music",
+    "sky-sheet",
+    "ai-skill",
+    "agent-skill",
+    "claude-skill",
+    "midi",
+    "music-transcription",
+    "muscriptor",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: MIDI",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# 推荐组合：一条命令装齐所有需要的东西
+full = ["muscriptor2sky>=1.4.1", "yt-dlp>=2024.1.1", "imageio-ffmpeg>=0.4.9"]
+# 只下视频
+video = ["yt-dlp>=2024.1.1"]
+# 只转码（自带静态 ffmpeg，不需要系统安装）
+ffmpeg = ["imageio-ffmpeg>=0.4.9"]
+dev = ["pytest>=7.0"]
+
+[project.urls]
+Homepage = "https://github.com/eeesssr/muscriptor2sky-skill"
+Repository = "https://github.com/eeesssr/muscriptor2sky-skill"
+Issues = "https://github.com/eeesssr/muscriptor2sky-skill/issues"
+
+[project.scripts]
+muscriptor2sky-skill = "m2s_skill.cli:main"
+
+[tool.setuptools]
+packages = ["m2s_skill"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

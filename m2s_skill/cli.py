@@ -1,0 +1,108 @@
+# -*- coding: utf-8 -*-
+"""命令行入口：muscriptor2sky-skill"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+from . import pipeline
+from . import transcribe as T
+from .fetch import DownloadError, looks_like_url
+
+
+def build_parser():
+    ap = argparse.ArgumentParser(
+        prog='muscriptor2sky-skill',
+        description='把视频链接 / 音频文件直接变成光遇 15 键琴谱（一条龙）',
+        epilog='示例: muscriptor2sky-skill https://www.bilibili.com/video/BVxxxx',
+    )
+    ap.add_argument("source", nargs="?", default=None,
+                    help="视频链接、音频文件，或 MIDI 文件")
+    ap.add_argument("-o", "--out-dir", default=None, help="输出目录（默认当前目录）")
+    ap.add_argument("-n", "--name", default=None, help="曲名（默认取文件名）")
+    ap.add_argument("-a", "--author", default=None, help="作者")
+    ap.add_argument("--transcribed", default=None,
+                    help="转谱者署名（默认留空）")
+    ap.add_argument("--pitch-level", type=int, default=0,
+                    help="定调 0-11，默认 0=C 调（游戏默认，推荐）")
+    ap.add_argument("--max-poly", type=int, default=0,
+                    help="同时发音上限，0=不限")
+    ap.add_argument("--grid", type=float, default=0.25,
+                    help="量化网格（拍），默认 0.25")
+    ap.add_argument("--piano-only", action="store_true",
+                    help="只保留钢琴轨（转谱时过滤掉其它乐器）")
+    ap.add_argument("--quiet", action="store_true", help="只输出结果路径")
+    ap.add_argument("--check", action="store_true",
+                    help="检查环境（转谱服务、yt-dlp、ffmpeg、muscriptor2sky）")
+    return ap
+
+
+def do_check():
+    """自检：把这条链路上所有外部依赖都试一遍。"""
+    from . import doctor
+    ok, report = doctor.check()
+    print(report)
+    return 0 if ok else 1
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+
+    if args.check:
+        return do_check()
+
+    if not args.source:
+        build_parser().error("需要给一个视频链接、音频文件或 MIDI 文件（或用 --check 检查环境）")
+
+    instruments = ['acoustic_piano'] if args.piano_only else None
+
+    def on_step(msg):
+        if not args.quiet:
+            print('[进度] ' + msg, file=sys.stderr)
+
+    def on_progress(done, total, msg):
+        if not args.quiet:
+            print('[转谱] ' + msg, file=sys.stderr)
+
+    try:
+        r = pipeline.run(
+            args.source,
+            out_dir=args.out_dir,
+            name=args.name,
+            author=args.author,
+            transcribed=args.transcribed,
+            pitch_level=args.pitch_level,
+            max_poly=args.max_poly,
+            grid=args.grid,
+            instruments=instruments,
+            on_step=on_step,
+            on_progress=on_progress,
+        )
+    except (DownloadError, T.TranscribeError) as e:
+        print('错误: ' + str(e), file=sys.stderr)
+        return 1
+    except RuntimeError as e:
+        print('错误: ' + str(e), file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print('已取消', file=sys.stderr)
+        return 130
+
+    if args.quiet:
+        print(r['out'])
+        return 0
+
+    print('')
+    print(pipeline.format_report(r))
+    print('')
+    print('-' * 50)
+    print('简谱预览（前 20 行）')
+    print('-' * 50)
+    for line in (r.get('preview') or '').splitlines()[:20]:
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

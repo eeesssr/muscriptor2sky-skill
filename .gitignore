@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+
+# 测试产物
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 运行产物（下载的音频、中间 MIDI、生成的琴谱）
+*.mid
+*.midi
+*.mp3
+*.wav
+*.flac
+*.m4a
+*_15key.txt
+out.txt
+
+# 临时工作目录
+tmp/
+.m2s-work/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
