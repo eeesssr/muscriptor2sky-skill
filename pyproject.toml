@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "muscriptor2sky-skill"
 version = "1.0.0"
-description = "把视频链接或音频直接变成光遇 15 键琴谱（AI skill）"
+description = "把视频链接直接变成光遇 15 键琴谱（AI skill，一条命令装齐）"
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "MIT" }
@@ -28,18 +28,24 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Topic :: Multimedia :: Sound/Audio :: MIDI",
+    "Topic :: Multimedia :: Sound/Synth :: MIDI",
 ]
-dependencies = []
+
+# 全部是硬依赖：pip install 一条命令装齐，用户不需要知道有这几个包。
+#
+#   muscriptor2sky  MIDI -> 琴谱，核心转换
+#   yt-dlp          从视频链接下载
+#   imageio-ffmpeg  音频转码，自带静态 ffmpeg 二进制（约 30MB）
+#                   —— 宁可多装 30MB，也不要用户去 winget/brew 折腾
+#
+dependencies = [
+    "muscriptor2sky>=1.4.1",
+    "yt-dlp>=2024.1.1",
+    "imageio-ffmpeg>=0.4.9",
+]
 
 [project.optional-dependencies]
-# 推荐组合：一条命令装齐所有需要的东西
-full = ["muscriptor2sky>=1.4.1", "yt-dlp>=2024.1.1", "imageio-ffmpeg>=0.4.9"]
-# 只下视频
-video = ["yt-dlp>=2024.1.1"]
-# 只转码（自带静态 ffmpeg，不需要系统安装）
-ffmpeg = ["imageio-ffmpeg>=0.4.9"]
-dev = ["pytest>=7.0"]
+dev = ["pytest>=7.0", "build", "twine"]
 
 [project.urls]
 Homepage = "https://github.com/eeesssr/muscriptor2sky-skill"

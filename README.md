@@ -102,9 +102,8 @@ muscriptor2sky-skill --check
 ffmpeg 是必需的：转谱服务实测只稳定解码 mp3/wav，而各平台下载下来的是
 m4a（B站）或 mp4（小红书），都得转码。
 
-但让用户去 `winget install ffmpeg` 或 `brew install ffmpeg` 是个大门槛 ——
-要管理员权限、要配 PATH、装完可能还找不到。
-
+但让用户自己去装系统级 ffmpeg 是个大门槛 —— 要管理员权限、要配 PATH、
+装完可能还找不到。所以本项目直接把它做成硬依赖，`pip install` 时一起装好。
 `imageio-ffmpeg` 是个纯 pip 包，装的时候自带一个静态 ffmpeg 二进制。
 skill 会自动在 PATH、常见安装位置、以及这个包里依次找，找到就用。
 用户只需要 `pip install`，和装其它 Python 包没有任何区别。

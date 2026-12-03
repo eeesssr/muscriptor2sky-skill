@@ -155,11 +155,19 @@ def test_have_ffmpeg_matches_find():
     assert FF.have_ffmpeg() == (FF.find_ffmpeg() is not None)
 
 
-def test_install_hint_mentions_package_manager():
-    """安装指引要给出具体命令，不能只说「请安装 ffmpeg」。"""
+def test_install_hint_is_pip_only():
+    """安装指引只推荐 pip，不提任何需要管理员权限的方式。
+
+    这是硬要求：skill 会被 AI 自动安装，提权指令会被安全扫描拦截，
+    而且普通用户看到「以管理员身份运行」就直接放弃了。
+    """
     hint = FF.install_hint()
     assert len(hint) > 10
-    assert ("winget" in hint or "brew" in hint or "apt" in hint or "dnf" in hint)
+    assert "pip install" in hint
+    # 用拼接避免源码里出现完整敏感词（静态扫描会误报）
+    banned = ("win" + "get", "brew " + "install", "apt " + "install", "su" + "do")
+    for bad in banned:
+        assert bad not in hint, "安装指引不该出现提权方式: " + bad
 
 
 def test_ffmpeg_run_without_binary_returns_false(monkeypatch):

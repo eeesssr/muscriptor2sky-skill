@@ -85,50 +85,50 @@ MIDI
 | 现象 | 原因 | 怎么办 |
 |---|---|---|
 | 找不到 yt-dlp | 没装 | `pip install yt-dlp` |
-| 需要 ffmpeg | 没装 | `winget install ffmpeg` / `brew install ffmpeg` / `apt install ffmpeg` |
+| 需要 ffmpeg | 没装 | `pip install imageio-ffmpeg`（自带二进制，免管理员权限） |
 | 视频需要登录 | 平台限制 | 让用户自己导出音频发过来 |
 | 转谱服务繁忙 | 公共接口限流 | 等几分钟重试；一直失败就让用户用网页版 |
 | 转出来音不对 | 音频质量差/多乐器混杂 | 建议加 `--piano-only`，或换更干净的音源 |
 
 **永远不要**在失败时假装成功。转不出来就直说，并给出下一步建议。
 
-## 依赖
+## 安装（Agent 必读）
 
-一条命令装齐（推荐）：
+**只需要一条命令**，所有依赖会自动装齐（包括自带二进制的 ffmpeg）：
 
 ```bash
-pip install muscriptor2sky yt-dlp imageio-ffmpeg
+pip install muscriptor2sky-skill
 ```
 
-| 依赖 | 必需性 | 说明 |
-|---|---|---|
-| Python 3.8+ | 必需 | |
-| `muscriptor2sky` | 必需 | MIDI -> 琴谱 |
-| 网络 | 必需 | 要调转谱服务 |
-| `yt-dlp` | 强烈建议 | 没有就只能处理本地文件，不能从链接开始 |
-| `imageio-ffmpeg` | 强烈建议 | **自带静态 ffmpeg 二进制，不需要系统安装** |
+装完立刻可以验证：
 
-### 关于 ffmpeg（重要）
+```bash
+muscriptor2sky-skill --check
+```
 
-转谱服务实测只稳定解码 **mp3 / wav**。而各平台下载下来的格式不一样：
+### 如果还没发布到 PyPI
 
-- **B站**：有纯音频流，下到 m4a → 仍需转成 mp3
-- **小红书 / 抖音**：只有 mp4 → 必须抽音轨再转码
+从 GitHub 装：
 
-所以 ffmpeg 基本是必需的。但**不要**让用户去 winget/brew/apt 装，
-推荐 `pip install imageio-ffmpeg` —— 它会装一个自带的静态二进制，
-skill 会自动找到它，无需配置 PATH，无需管理员权限。
+```bash
+pip install "git+https://github.com/eeesssr/muscriptor2sky-skill.git"
+```
 
-查找顺序（`m2s_skill/ffmpeg.py`）：
+### 安装前先判断环境
 
-1. PATH 里的 `ffmpeg`
-2. 常见安装位置（winget / brew / apt 装完没进 PATH 的情况）
-3. `imageio-ffmpeg` 自带的二进制
-4. 都没有 → 明确告诉用户装什么
+在动手装之前，**先跑一次 `--check`**：
 
-绝不自动下载二进制，那是用户的机器。
+```bash
+muscriptor2sky-skill --check
+```
 
-`--check` 会把这几项全查一遍，并分清「必需」和「建议」。
+- 如果命令不存在 → 还没装，执行上面的 pip install
+- 如果命令存在但报缺依赖 → 按输出里的提示补
+- 如果全部 [OK] → 直接开始用，不要重复安装
+
+**不要**自作主张装系统级 ffmpeg。`imageio-ffmpeg` 会随包自动装好一个
+静态二进制，skill 自己会找到它。用户机器上不需要任何额外操作。
+
 
 ## 说明
 

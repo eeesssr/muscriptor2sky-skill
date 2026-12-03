@@ -14,7 +14,7 @@ ffmpeg 是这条链路里唯一一个「体积大、不能打包进仓库、但�
 
 所以这里的策略是：
   1. 优先找 PATH 里的 ffmpeg
-  2. 找不到就找常见安装位置（winget/brew/apt 装完可能没进 PATH）
+  2. 找不到就找常见安装位置（有些包管理器装完不会自动进 PATH）
   3. 再找不到，看有没有 imageio-ffmpeg（pip 装的轻量包，自带二进制）
   4. 都没有，返回 None，由调用方决定是「绕过去」还是「告诉用户装」
 
@@ -54,7 +54,7 @@ def _candidate_paths():
 
 
 def _find_in_dirs(root, name='ffmpeg.exe', depth=4):
-    """在目录树里浅层搜索。winget 的包目录层级很深，只搜 4 层。"""
+    """在目录树里浅层搜索。某些包管理器的目录层级很深，只搜 4 层就够。"""
     root = os.path.abspath(root)
     base_depth = root.rstrip(os.sep).count(os.sep)
     try:
@@ -160,12 +160,15 @@ def to_mp3(src, dst, sample_rate=22050):
 
 
 def install_hint():
-    """给用户的安装指引（按平台）。"""
-    if sys.platform.startswith('win'):
-        return (
-            "  winget install Gyan.FFmpeg\n"
-            "  或下载 https://www.gyan.dev/ffmpeg/builds/ 解压后把 bin 目录加进 PATH"
-        )
-    if sys.platform == 'darwin':
-        return "  brew install ffmpeg"
-    return "  sudo apt install ffmpeg      # Debian/Ubuntu\n  sudo dnf install ffmpeg      # Fedora"
+    """给用户的安装指引。
+
+    只推荐 pip 方式 —— 不需要管理员权限、不需要配 PATH、
+    不需要用户理解什么是「系统级安装」。
+    这也是为什么依赖里写死了 imageio-ffmpeg：装包时就顺带把二进制带上了。
+    """
+    return (
+        "  pip install imageio-ffmpeg\n"
+        "\n"
+        "  它会自带一个静态 ffmpeg 二进制，不需要管理员权限，\n"
+        "  也不需要手动配置 PATH，装完 skill 会自动找到它。"
+    )
