@@ -1,5 +1,9 @@
 # muscriptor2sky-skill
 
+[![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill.svg)](https://pypi.org/project/muscriptor2sky-skill/)
+[![Python](https://img.shields.io/pypi/pyversions/muscriptor2sky-skill.svg)](https://pypi.org/project/muscriptor2sky-skill/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 把**一个视频链接**变成**一份光遇 15 键琴谱**。
 
 甩个链接过来，剩下的全自动。
@@ -67,13 +71,26 @@ POST /transcribe   multipart/form-data  (file, 可选 instruments)
 
 ## 安装
 
-一条命令装齐：
+**一条命令**，所有依赖自动装齐（包括自带二进制的 ffmpeg）：
 
 ```bash
-pip install muscriptor2sky yt-dlp imageio-ffmpeg
+pip install muscriptor2sky-skill
 ```
 
-就这三个，**不需要**去系统里装 ffmpeg。
+就这一条。不需要单独装 ffmpeg、不需要配 PATH、不需要管理员权限。
+
+> 如果包管理器提示找不到命令，用 `python -m m2s_skill` 代替
+> `muscriptor2sky-skill` 即可。
+
+检查环境：
+
+```bash
+python -m m2s_skill --check
+```
+
+### 装了什么
+
+`pip install` 会顺带装好这三个（你不需要知道它们的存在）：
 
 | 包 | 作用 |
 |---|---|
@@ -81,34 +98,16 @@ pip install muscriptor2sky yt-dlp imageio-ffmpeg
 | `yt-dlp` | 从视频链接下载 |
 | `imageio-ffmpeg` | 音频转码，**自带静态 ffmpeg 二进制** |
 
-然后装这个 skill：
+`imageio-ffmpeg` 的 wheel 约 39MB，里面就是一个完整的 ffmpeg 可执行文件。
+多花这点体积，换来的是用户完全不用碰系统级安装。
+
+### 从源码装（开发用）
 
 ```bash
 git clone https://github.com/eeesssr/muscriptor2sky-skill.git
 cd muscriptor2sky-skill
 pip install -e .
 ```
-
-检查环境：
-
-```bash
-muscriptor2sky-skill --check
-```
-
-会逐项告诉你缺什么、怎么补。
-
-### 为什么用 imageio-ffmpeg 而不是系统装 ffmpeg
-
-ffmpeg 是必需的：转谱服务实测只稳定解码 mp3/wav，而各平台下载下来的是
-m4a（B站）或 mp4（小红书），都得转码。
-
-但让用户自己去装系统级 ffmpeg 是个大门槛 —— 要管理员权限、要配 PATH、
-装完可能还找不到。所以本项目直接把它做成硬依赖，`pip install` 时一起装好。
-`imageio-ffmpeg` 是个纯 pip 包，装的时候自带一个静态 ffmpeg 二进制。
-skill 会自动在 PATH、常见安装位置、以及这个包里依次找，找到就用。
-用户只需要 `pip install`，和装其它 Python 包没有任何区别。
-
-如果用户系统里本来就有 ffmpeg，也会优先用它，不会重复下载。
 
 ## 用法
 

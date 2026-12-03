@@ -28,7 +28,7 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Topic :: Multimedia :: Sound/Synth :: MIDI",
+    "Topic :: Multimedia :: Sound/Audio :: MIDI",
 ]
 
 # 全部是硬依赖：pip install 一条命令装齐，用户不需要知道有这几个包。
