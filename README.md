@@ -19,7 +19,7 @@ AI：收到，正在下载…
 ## 为什么做这个
 
 [muscriptor2sky](https://github.com/eeesssr/muscriptor2sky) 能把 MIDI 转成琴谱，
-[网页版](https://eeesssr.github.io/muscriptor2sky/) 连装都不用装。
+[网页版](https://eeesssr.github.io/muscriptor2sky/) 连装都不用装，还能直接存图片到相册。
 
 但真实门槛不在转换，在**前面那一步**：
 
@@ -244,7 +244,7 @@ muscriptor 是免费公共服务，会限流。skill 会自动重试两次；
 ## 相关
 
 - [muscriptor2sky](https://github.com/eeesssr/muscriptor2sky) — 转换核心，MIDI → 琴谱 → 图片
-- [muscriptor2sky 网页版](https://eeesssr.github.io/muscriptor2sky/) — 浏览器里直接转
+- [muscriptor2sky 网页版](https://eeesssr.github.io/muscriptor2sky/) — 浏览器里直接转，也能导出键位谱图片
 - [MuScriptor](https://muscriptor.kyutai.org/) — 音频转 MIDI 服务（Kyutai）
 - [SkyStudio](https://play.google.com/store/apps/details?id=com.Maple.SkyStudio) — 光遇琴谱编辑器标准
 
