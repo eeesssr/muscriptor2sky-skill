@@ -147,17 +147,31 @@ muscriptor2sky-skill --check
 | `--max-poly` | 同时发音上限，0 = 不限 |
 | `--grid` | 量化网格（拍），默认 0.25 |
 | `--piano-only` | 只保留钢琴轨 |
-| `--png` | 顺便导出键位谱图片 |
+| `--preview` | 额外打印简谱预览（**默认不打印**） |
+| `--png` | 额外导出键位谱图片（**默认不导出**） |
 | `--png-mode` | `keys` 键位谱（默认）/ `numbers` 数字谱 |
 | `--png-light` | 图片白底，适合打印 |
 | `--png-max-rows` | 每张图最多几行，默认 8；0 = 单张长图 |
 | `--quiet` | 只输出结果路径 |
 | `--check` | 只检查环境 |
 
+### 默认只出一份 .txt
+
+工具默认只做「把歌变成琴谱」这一件事，产出只有一个 `.txt`。
+简谱预览和图片都**不会自动生成** —— 用户没要求就不做。
+
+需要时再加参数：
+
+| 用户这么说 | 加什么 |
+|---|---|
+| 「给我看看简谱」 | `--preview` |
+| 「想要图片」「打印出来」 | `--png` |
+| 「要简谱的图」 | `--png --png-mode numbers` |
+
 ### 图片导出
 
 有些场景发 `.txt` 不合适 —— 对方没装 SkyStudio、想打印、想直接发群。
-加 `--png` 会顺手出图片：
+加 `--png` 会出图片：
 
 ```bash
 muscriptor2sky-skill "https://www.bilibili.com/video/BV1xxxx" -n "晴天" --png

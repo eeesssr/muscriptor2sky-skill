@@ -202,6 +202,35 @@ def test_format_report_handles_minimal_info():
     assert "/tmp/a.txt" in txt
 
 
+# ------------------------------------------------- 默认只出 .txt（按需才做简谱/图片）
+
+def test_default_result_has_no_preview():
+    """默认不计算简谱预览 —— 用户没要求就不做。"""
+    import inspect
+    from m2s_skill import pipeline
+    sig = inspect.signature(pipeline.midi_to_sheet)
+    assert sig.parameters['want_preview'].default is False
+
+
+def test_run_defaults_are_off():
+    """run() 的 preview / png 默认都必须是 False。"""
+    import inspect
+    from m2s_skill import pipeline
+    sig = inspect.signature(pipeline.run)
+    assert sig.parameters['preview'].default is False
+    assert sig.parameters['png'].default is False
+
+
+def test_cli_preview_flag_is_opt_in():
+    """CLI 的 --preview / --png 都必须是 store_true（默认关闭）。"""
+    from m2s_skill.cli import build_parser
+    ap = build_parser()
+    for act in ap._actions:
+        if act.dest in ('preview', 'png'):
+            assert act.__class__.__name__ == '_StoreTrueAction', act.dest
+            assert act.default is False, act.dest
+
+
 # ------------------------------------------------------- 图片导出（--png）
 
 def test_format_report_shows_png_paths():

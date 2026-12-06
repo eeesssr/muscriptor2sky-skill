@@ -51,8 +51,11 @@ def _find_muscriptor2sky():
 
 
 def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
-                  pitch_level=0, max_poly=0, grid=0.25):
-    """MIDI -> SkyStudio 琴谱。默认 C 调（pitchLevel=0）。"""
+                  pitch_level=0, max_poly=0, grid=0.25, want_preview=False):
+    """MIDI -> SkyStudio 琴谱。默认 C 调（pitchLevel=0）。
+
+    want_preview=False 时不算简谱预览 —— 用户没要求就别做多余的事。
+    """
     if not _find_muscriptor2sky():
         raise RuntimeError(
             "没有找到 muscriptor2sky。\n"
@@ -98,13 +101,15 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
     except Exception:
         pass
 
-    return {
+    out = {
         'notes': notes,
         'info': info,
         'verify': verify,
-        'preview': preview(notes),
         'out': out_txt,
     }
+    if want_preview:
+        out['preview'] = preview(notes)
+    return out
 
 
 def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=8,
@@ -131,14 +136,20 @@ def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=8,
 def run(source, out_dir=None, name=None, author=None, transcribed=None,
         pitch_level=0, max_poly=0, grid=0.25, instruments=None,
         work_dir=None, on_step=None, on_progress=None, on_log=None,
-        png=False, png_mode='keys', png_light=False, png_max_rows=8):
+        png=False, png_mode='keys', png_light=False, png_max_rows=8,
+        preview=False):
     """跑完整流程。
+
+    默认只产出一样东西：SkyStudio 琴谱 .txt。
+    简谱预览和图片都是**按需**的，用户没开口就不做。
 
     参数
     ----
     source : str  视频链接 / 音频文件 / 视频文件 / MIDI 文件
     out_dir: str  输出目录（默认当前目录）
     instruments : list  只保留这些乐器，如 ['acoustic_piano']
+    png : bool    是否额外导出图片（默认 False）
+    preview : bool  是否计算简谱预览（默认 False）
     """
     t0 = time.time()
     out_dir = os.path.abspath(out_dir or os.getcwd())
@@ -195,6 +206,7 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
     sheet = midi_to_sheet(
         midi_path, out_txt, name=name, author=author, transcribed=transcribed,
         pitch_level=pitch_level, max_poly=max_poly, grid=grid,
+        want_preview=preview,
     )
     result.update(sheet)
     result['midi'] = midi_path

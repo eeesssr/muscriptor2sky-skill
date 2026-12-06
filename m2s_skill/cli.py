@@ -32,8 +32,10 @@ def build_parser():
                     help="量化网格（拍），默认 0.25")
     ap.add_argument("--piano-only", action="store_true",
                     help="只保留钢琴轨（转谱时过滤掉其它乐器）")
+    ap.add_argument("--preview", action="store_true",
+                    help="额外打印简谱预览（默认不打印，只在用户要看时才用）")
     ap.add_argument("--png", action="store_true",
-                    help="顺便导出键位谱图片（需 Pillow，见 --png-mode）")
+                    help="额外导出键位谱图片（默认不导出，需 Pillow）")
     ap.add_argument("--png-mode", choices=("keys", "numbers"), default="keys",
                     help="图片版式：keys=键位谱（默认）| numbers=数字谱")
     ap.add_argument("--png-light", action="store_true",
@@ -90,6 +92,7 @@ def main(argv=None):
             png_mode=args.png_mode,
             png_light=args.png_light,
             png_max_rows=args.png_max_rows,
+            preview=args.preview,
         )
     except (DownloadError, T.TranscribeError) as e:
         print('错误: ' + str(e), file=sys.stderr)
@@ -109,12 +112,15 @@ def main(argv=None):
 
     print('')
     print(pipeline.format_report(r))
-    print('')
-    print('-' * 50)
-    print('简谱预览（前 20 行）')
-    print('-' * 50)
-    for line in (r.get('preview') or '').splitlines()[:20]:
-        print(line)
+
+    # 简谱预览只有用户明确要（--preview）时才打印
+    if args.preview:
+        print('')
+        print('-' * 50)
+        print('简谱预览（前 20 行）')
+        print('-' * 50)
+        for line in (r.get('preview') or '').splitlines()[:20]:
+            print(line)
     return 0
 
 
