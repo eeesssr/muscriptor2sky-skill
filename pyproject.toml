@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "muscriptor2sky-skill"
-version = "1.0.0"
+version = "1.1.0"
 description = "把视频链接直接变成光遇 15 键琴谱（AI skill，一条命令装齐）"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -21,6 +21,7 @@ keywords = [
     "midi",
     "music-transcription",
     "muscriptor",
+    "sheet-to-image",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -39,9 +40,12 @@ classifiers = [
 #                   —— 宁可多装 30MB，也不要用户去 winget/brew 折腾
 #
 dependencies = [
-    "muscriptor2sky>=1.4.1",
+    "muscriptor2sky>=1.6.0",
     "yt-dlp>=2024.1.1",
     "imageio-ffmpeg>=0.4.9",
+    # 图片导出（--png）。Pillow 是纯 Python 轮子，装上不影响主流程；
+    # 不装的话 --png 会自动跳过，.txt 照常生成。
+    "Pillow>=9.0",
 ]
 
 [project.optional-dependencies]

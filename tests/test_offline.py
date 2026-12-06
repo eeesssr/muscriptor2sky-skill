@@ -200,3 +200,48 @@ def test_format_report_handles_minimal_info():
     r = {'out': '/tmp/a.txt', 'notes': [], 'info': {}}
     txt = pipeline.format_report(r)
     assert "/tmp/a.txt" in txt
+
+
+# ------------------------------------------------------- 图片导出（--png）
+
+def test_format_report_shows_png_paths():
+    """出图后报告里要有图片路径。"""
+    from m2s_skill import pipeline
+    r = {'out': '/tmp/a.txt', 'notes': [], 'info': {},
+         'png': ['/tmp/a-1.png', '/tmp/a-2.png']}
+    txt = pipeline.format_report(r)
+    assert "图片" in txt
+    assert "2 张" in txt
+
+
+def test_format_report_says_skipped_when_no_pillow():
+    """没装 Pillow 时要明说跳过，不能装作成功。"""
+    from m2s_skill import pipeline
+    r = {'out': '/tmp/a.txt', 'notes': [], 'info': {}, 'png_skipped': True}
+    txt = pipeline.format_report(r)
+    assert "跳过" in txt
+    assert "Pillow" in txt
+
+
+def test_sheet_to_png_returns_none_without_muscriptor2sky(tmp_path, monkeypatch):
+    """核心包缺失时不该抛异常，静默返回 None，主流程照常出 txt。"""
+    from m2s_skill import pipeline
+    monkeypatch.setattr(pipeline, '_find_muscriptor2sky', lambda: False)
+    assert pipeline.sheet_to_png(str(tmp_path / 'a.txt')) is None
+
+
+def test_sheet_to_png_returns_none_when_pillow_missing(tmp_path, monkeypatch):
+    """Pillow 缺失时同样返回 None，而不是让整条流程失败。"""
+    from m2s_skill import pipeline
+    monkeypatch.setattr(pipeline, '_find_muscriptor2sky', lambda: True)
+
+    import builtins
+    real_import = builtins.__import__
+
+    def fake_import(name, *a, **kw):
+        if name.startswith('muscriptor2sky.render'):
+            raise ImportError('no pillow')
+        return real_import(name, *a, **kw)
+
+    monkeypatch.setattr(builtins, '__import__', fake_import)
+    assert pipeline.sheet_to_png(str(tmp_path / 'a.txt')) is None

@@ -32,6 +32,14 @@ def build_parser():
                     help="量化网格（拍），默认 0.25")
     ap.add_argument("--piano-only", action="store_true",
                     help="只保留钢琴轨（转谱时过滤掉其它乐器）")
+    ap.add_argument("--png", action="store_true",
+                    help="顺便导出键位谱图片（需 Pillow，见 --png-mode）")
+    ap.add_argument("--png-mode", choices=("keys", "numbers"), default="keys",
+                    help="图片版式：keys=键位谱（默认）| numbers=数字谱")
+    ap.add_argument("--png-light", action="store_true",
+                    help="图片用白底（适合打印）")
+    ap.add_argument("--png-max-rows", type=int, default=8,
+                    help="每张图最多几行，默认 8；0=单张长图")
     ap.add_argument("--quiet", action="store_true", help="只输出结果路径")
     ap.add_argument("--check", action="store_true",
                     help="检查环境（转谱服务、yt-dlp、ffmpeg、muscriptor2sky）")
@@ -78,6 +86,10 @@ def main(argv=None):
             instruments=instruments,
             on_step=on_step,
             on_progress=on_progress,
+            png=args.png,
+            png_mode=args.png_mode,
+            png_light=args.png_light,
+            png_max_rows=args.png_max_rows,
         )
     except (DownloadError, T.TranscribeError) as e:
         print('错误: ' + str(e), file=sys.stderr)
@@ -91,6 +103,8 @@ def main(argv=None):
 
     if args.quiet:
         print(r['out'])
+        for p in (r.get('png') or []):
+            print(p)
         return 0
 
     print('')

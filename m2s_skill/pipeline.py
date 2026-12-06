@@ -107,9 +107,31 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
     }
 
 
+def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=8,
+                 scale=2.0, title=None):
+    """琴谱 txt -> 图片。没装 Pillow 就返回 None，不影响主流程。"""
+    if not _find_muscriptor2sky():
+        return None
+    try:
+        from muscriptor2sky.render import RenderOptions, read_sky, save_sheet
+    except Exception:
+        return None
+
+    songs = read_sky(txt_path)
+    opts = RenderOptions(mode=mode, light=light, max_rows=max_rows,
+                         scale=scale, title=title)
+    out_png = out_png or (os.path.splitext(txt_path)[0] + '.png')
+    try:
+        return save_sheet(songs, opts, out_png)
+    except RuntimeError:
+        # Pillow 没装。这是可选能力，不该让整条流程失败。
+        return None
+
+
 def run(source, out_dir=None, name=None, author=None, transcribed=None,
         pitch_level=0, max_poly=0, grid=0.25, instruments=None,
-        work_dir=None, on_step=None, on_progress=None, on_log=None):
+        work_dir=None, on_step=None, on_progress=None, on_log=None,
+        png=False, png_mode='keys', png_light=False, png_max_rows=8):
     """跑完整流程。
 
     参数
@@ -176,9 +198,20 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
     )
     result.update(sheet)
     result['midi'] = midi_path
-    result['elapsed_s'] = round(time.time() - t0, 1)
     result['steps'].append(('琴谱', os.path.basename(out_txt)))
 
+    # ---------- 阶段 4（可选）：琴谱 -> 图片 ----------
+    if png:
+        step("正在导出图片…")
+        written = sheet_to_png(out_txt, mode=png_mode, light=png_light,
+                               max_rows=png_max_rows, title=name)
+        if written:
+            result['png'] = written
+            result['steps'].append(('图片', '%d 张' % len(written)))
+        else:
+            result['png_skipped'] = True
+
+    result['elapsed_s'] = round(time.time() - t0, 1)
     step("完成")
     return result
 
@@ -210,6 +243,17 @@ def format_report(r):
         lines.append('格式自检：%s | 音符 %d | 最大复音 %d | 时长 %.1fs' % (
             v.get('encoding', ''), v.get('noteCount', 0),
             v.get('polyphony', 0), v.get('durationMs', 0) / 1000.0))
+
+    pngs = r.get('png') or []
+    if pngs:
+        if len(pngs) == 1:
+            lines.append('图片：' + pngs[0])
+        else:
+            lines.append('图片：%d 张（%s … %s）' % (
+                len(pngs), os.path.basename(pngs[0]), os.path.basename(pngs[-1])))
+    elif r.get('png_skipped'):
+        lines.append('图片：跳过（没装 Pillow，pip install "muscriptor2sky[image]" 后可导出）')
+
     if r.get('elapsed_s'):
         lines.append('总耗时 %.1f 秒' % r['elapsed_s'])
     return '\n'.join(lines)

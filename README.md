@@ -43,6 +43,9 @@ MIDI
    │  ③ muscriptor2sky 转成 15 键琴谱（默认 C 调）
    ▼
 光遇琴谱 .txt
+   │  ④ 可选：sky2png 渲染成键位谱图片
+   ▼
+键位谱 PNG（--png）
 ```
 
 ### 关键决定：内置命令行版，不去操作网页
@@ -94,9 +97,10 @@ python -m m2s_skill --check
 
 | 包 | 作用 |
 |---|---|
-| `muscriptor2sky` | MIDI → 光遇琴谱 |
+| `muscriptor2sky` | MIDI → 光遇琴谱，以及琴谱 → 图片 |
 | `yt-dlp` | 从视频链接下载 |
 | `imageio-ffmpeg` | 音频转码，**自带静态 ffmpeg 二进制** |
+| `Pillow` | 图片导出（`--png`） |
 
 `imageio-ffmpeg` 的 wheel 约 39MB，里面就是一个完整的 ffmpeg 可执行文件。
 多花这点体积，换来的是用户完全不用碰系统级安装。
@@ -143,8 +147,33 @@ muscriptor2sky-skill --check
 | `--max-poly` | 同时发音上限，0 = 不限 |
 | `--grid` | 量化网格（拍），默认 0.25 |
 | `--piano-only` | 只保留钢琴轨 |
+| `--png` | 顺便导出键位谱图片 |
+| `--png-mode` | `keys` 键位谱（默认）/ `numbers` 数字谱 |
+| `--png-light` | 图片白底，适合打印 |
+| `--png-max-rows` | 每张图最多几行，默认 8；0 = 单张长图 |
 | `--quiet` | 只输出结果路径 |
 | `--check` | 只检查环境 |
+
+### 图片导出
+
+有些场景发 `.txt` 不合适 —— 对方没装 SkyStudio、想打印、想直接发群。
+加 `--png` 会顺手出图片：
+
+```bash
+muscriptor2sky-skill "https://www.bilibili.com/video/BV1xxxx" -n "晴天" --png
+```
+
+默认是**键位谱**：每个时间点画一个 5×3 方格，亮格就是要按的键。
+5×3 就是游戏里 15 键乐器的真实排布，不用认简谱也能照着弹：
+
+```
+ 1   2   3   4   5
+ 6   7   1'  2'  3'
+ 4'  5'  6'  7'  1''
+```
+
+想要简谱就用 `--png-mode numbers`。长曲子会自动按 8 行一张拆开，
+发微信不会被压糊。
 
 ## 作为 AI skill 使用
 
@@ -189,11 +218,13 @@ B站:      0.00s [4 3' 6']   0.29s [1' 4']   0.49s [3' 4']   0.69s [1' 1'']
 主旋律保留 620/620（100.0%）
 定调 pitchLevel = 0（C 调，游戏默认，直接能弹）
 格式自检：UTF-16LE(BOM) | 音符 1120 | 最大复音 3 | 时长 214.5s
+图片：8 张（晴天-1.png … 晴天-8.png）
 总耗时 143.2 秒
 ```
 
 生成的 `.txt` 是 SkyStudio 谱面规范（UTF-16LE + BOM），
 可以直接导入 SkyStudio 或各种光遇自动弹琴工具。
+加了 `--png` 的话还会多出一组键位谱图片，照着图片就能弹。
 
 ## 常见问题
 
@@ -212,7 +243,7 @@ muscriptor 是免费公共服务，会限流。skill 会自动重试两次；
 
 ## 相关
 
-- [muscriptor2sky](https://github.com/eeesssr/muscriptor2sky) — 转换核心，MIDI → 琴谱
+- [muscriptor2sky](https://github.com/eeesssr/muscriptor2sky) — 转换核心，MIDI → 琴谱 → 图片
 - [muscriptor2sky 网页版](https://eeesssr.github.io/muscriptor2sky/) — 浏览器里直接转
 - [MuScriptor](https://muscriptor.kyutai.org/) — 音频转 MIDI 服务（Kyutai）
 - [SkyStudio](https://play.google.com/store/apps/details?id=com.Maple.SkyStudio) — 光遇琴谱编辑器标准
