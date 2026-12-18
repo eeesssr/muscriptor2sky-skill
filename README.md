@@ -1,7 +1,5 @@
 # muscriptor2sky-skill
 
-[![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill.svg)](https://pypi.org/project/muscriptor2sky-skill/)
-[![Python](https://img.shields.io/pypi/pyversions/muscriptor2sky-skill.svg)](https://pypi.org/project/muscriptor2sky-skill/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 把**一个视频链接**变成**一份光遇 15 键琴谱**。
@@ -76,26 +74,11 @@ POST /transcribe   multipart/form-data  (file, 可选 instruments)
 
 ## 安装
 
-**一条命令**，所有依赖自动装齐（包括自带二进制的 ffmpeg）：
+在支持 Agent Skills 的 Agent 对话中说：「帮我安装这个 skill：https://github.com/eeesssr/muscriptor2sky-skill」即可。
 
-```bash
-pip install muscriptor2sky-skill
-```
+### 运行依赖
 
-就这一条。不需要单独装 ffmpeg、不需要配 PATH、不需要管理员权限。
-
-> 如果包管理器提示找不到命令，用 `python -m m2s_skill` 代替
-> `muscriptor2sky-skill` 即可。
-
-检查环境：
-
-```bash
-python -m m2s_skill --check
-```
-
-### 装了什么
-
-`pip install` 会顺带装好这三个（你不需要知道它们的存在）：
+Skill 运行时会使用以下组件：
 
 | 包 | 作用 |
 |---|---|
@@ -104,16 +87,7 @@ python -m m2s_skill --check
 | `imageio-ffmpeg` | 音频转码，**自带静态 ffmpeg 二进制** |
 | `Pillow` | 图片导出（`--png`） |
 
-`imageio-ffmpeg` 的 wheel 约 39MB，里面就是一个完整的 ffmpeg 可执行文件。
-多花这点体积，换来的是用户完全不用碰系统级安装。
-
-### 从源码装（开发用）
-
-```bash
-git clone https://github.com/eeesssr/muscriptor2sky-skill.git
-cd muscriptor2sky-skill
-pip install -e .
-```
+`imageio-ffmpeg` 自带 ffmpeg 可执行文件，不需要单独安装系统级 ffmpeg。
 
 ## 用法
 

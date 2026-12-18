@@ -67,8 +67,7 @@ Pillow 没装时这一项会自动跳过，**不会让整个转换失败** —�
 
 ## 给 Agent 的执行要点
 
-1. **先跑 `--check`**。如果 yt-dlp 或 ffmpeg 缺失，直接告诉用户「需要先装一下」
-   并给出安装命令，不要硬着头皮往下跑。
+1. **先跑 `--check`**。如果 yt-dlp 或 ffmpeg 缺失，说明具体缺项并处理依赖后再继续。
 2. **曲名尽量填**。用户没说的话，从链接或文件名推断一个，比 `output` 好看得多。
 3. **流行歌加 `--piano-only`**。不然人声、吉他、贝斯都会被转进来，琴谱会很乱。
 4. **默认 C 调，不要动 `--pitch-level`**。这是游戏默认乐器，用户开箱即弹。
@@ -126,40 +125,7 @@ MIDI 转谱由 `muscriptor2sky>=1.6.2` 提供，能处理曲中 tempo 变化和�
 
 ## 安装（Agent 必读）
 
-**只需要一条命令**，所有依赖会自动装齐（包括自带二进制的 ffmpeg）：
-
-```bash
-pip install muscriptor2sky-skill
-```
-
-装完立刻可以验证：
-
-```bash
-muscriptor2sky-skill --check
-```
-
-### 如果还没发布到 PyPI
-
-从 GitHub 装：
-
-```bash
-pip install "git+https://github.com/eeesssr/muscriptor2sky-skill.git"
-```
-
-### 安装前先判断环境
-
-在动手装之前，**先跑一次 `--check`**：
-
-```bash
-muscriptor2sky-skill --check
-```
-
-- 如果命令不存在 → 还没装，执行上面的 pip install
-- 如果命令存在但报缺依赖 → 按输出里的提示补
-- 如果全部 [OK] → 直接开始用，不要重复安装
-
-**不要**自作主张装系统级 ffmpeg。`imageio-ffmpeg` 会随包自动装好一个
-静态二进制，skill 自己会找到它。用户机器上不需要任何额外操作。
+在支持 Agent Skills 的 Agent 对话中说：「帮我安装这个 skill：https://github.com/eeesssr/muscriptor2sky-skill」即可。
 
 
 ## 说明
