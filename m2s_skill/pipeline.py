@@ -5,63 +5,66 @@
 
 四个阶段：
 
-  1. 取音频    链接 -> yt-dlp（优先纯音频流，不需要 ffmpeg）
+  1. 取音频    链接 -> yt-dlp（优先纯音频流）-> 按需转码
   2. 转谱      音频 -> muscriptor API -> MIDI
   3. 转琴谱    MIDI -> muscriptor2sky -> SkyStudio .txt（默认 C 调）
   4. 报告      整理成用户能看懂的一段话
 
-关于 ffmpeg
------------
-不是所有平台都需要它：
-
-  · B站/YouTube 有纯音频流 -> 直接下 m4a，全程不碰 ffmpeg
-  · 小红书/抖音 只有视频流 -> 必须 ffmpeg 抽音轨
-
-所以这里不把 ffmpeg 当硬性前置条件，而是在真正需要时才要求。
+MP3 和 WAV 可以直接上传。其余格式用 ffmpeg 提取音轨，转为单声道 MP3。
 """
 from __future__ import annotations
 
+import math
 import os
+import re
 import sys
 import tempfile
 import time
 
 from . import fetch as F
-from . import ffmpeg as FF
 from . import transcribe as T
 
 
+CORE_INSTALL = "python -m pip install https://github.com/eeesssr/muscriptor2sky/archive/refs/tags/v1.7.0.zip"
+
+
 def _find_muscriptor2sky():
-    """定位 muscriptor2sky 包。优先已安装，其次找兄弟仓库。"""
+    """优先使用当前环境，再查找相邻的核心源码目录。"""
     try:
         import muscriptor2sky  # noqa: F401
         return True
-    except Exception:
-        pass
-
+    except ModuleNotFoundError as exc:
+        if exc.name != "muscriptor2sky":
+            raise
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for cand in (
-        os.path.join(os.path.dirname(here), 'muscriptor2sky-github'),
-        os.path.join(os.path.dirname(here), 'muscriptor2sky'),
-    ):
-        if os.path.isdir(os.path.join(cand, 'muscriptor2sky')):
+    for folder in ("muscriptor2sky-github", "muscriptor2sky"):
+        cand = os.path.join(os.path.dirname(here), folder)
+        if os.path.isfile(os.path.join(cand, "muscriptor2sky", "__init__.py")):
             sys.path.insert(0, cand)
             return True
     return False
 
 
+def _require_converter():
+    """在下载或调用转谱服务前检查版本，避免装有旧核心时静默回退。"""
+    if not _find_muscriptor2sky():
+        raise RuntimeError("没有找到 muscriptor2sky。请安装核心 1.7.0 或更高版本。\n" + CORE_INSTALL)
+    import muscriptor2sky
+    version = getattr(muscriptor2sky, "__version__", "")
+    match = re.match(r"^(\d+)\.(\d+)\.(\d+)", version)
+    if not match or tuple(map(int, match.groups())) < (1, 7, 0):
+        raise RuntimeError("需要 muscriptor2sky>=1.7.0，当前为 %s。\n%s" % (version or "未知", CORE_INSTALL))
+    return version
+
+
 def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
-                  pitch_level=0, max_poly=0, grid=0.25, want_preview=False):
+                  pitch_level=0, max_poly=0, grid=0.25, want_preview=False,
+                  root=60, transpose='auto', bpm=None, virtual_notes=False):
     """MIDI -> SkyStudio 琴谱。默认 C 调（pitchLevel=0）。
 
     want_preview=False 时不算简谱预览 —— 用户没要求就别做多余的事。
     """
-    if not _find_muscriptor2sky():
-        raise RuntimeError(
-            "没有找到 muscriptor2sky。\n"
-            "装一下：pip install muscriptor2sky\n"
-            "或者把 muscriptor2sky 仓库放在同级目录。"
-        )
+    _require_converter()
 
     import types
     from muscriptor2sky.core import (
@@ -74,13 +77,13 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
         author=author or '',
         arranged=None,
         transcribed=transcribed,
-        bpm=None,
+        bpm=bpm,
         bits_per_page=16,
         pitch_level=int(pitch_level or 0),
-        virtual_notes=False,
+        virtual_notes=virtual_notes,
         encoding='utf-16',
-        root=60,
-        transpose='auto',
+        root=root,
+        transpose=transpose,
         grid=grid,
         max_poly=max_poly,
         verify=True,
@@ -95,11 +98,7 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
         raise RuntimeError("转出来没有任何音符（" + str(info.get("error", "")) + "）")
     write_sky(out_txt, notes, args, info)
 
-    verify = None
-    try:
-        verify = skyr_parse(out_txt)
-    except Exception:
-        pass
+    verify = skyr_parse(out_txt)
 
     out = {
         'notes': notes,
@@ -119,7 +118,7 @@ def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=8,
         return None
     try:
         from muscriptor2sky.render import RenderOptions, read_sky, save_sheet
-    except Exception:
+    except ImportError:
         return None
 
     songs = read_sky(txt_path)
@@ -133,11 +132,43 @@ def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=8,
         return None
 
 
+def is_local_midi(source):
+    return not F.looks_like_url(source) and source.lower().endswith(('.mid', '.midi'))
+
+
+def _file_stem(title):
+    """仅替换文件名中的特殊字符，保留琴谱内完整曲名。"""
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', title).strip(' .') or 'sheet'
+    if re.match(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)', stem, re.I):
+        stem = '_' + stem
+    return stem
+
+
+def _check_options(root, transpose, bpm, pitch_level, grid, max_poly, png, png_mode, png_max_rows):
+    """尽早检查参数，避免下载和远程转谱结束后才发现错误。"""
+    if not isinstance(root, int) or not 0 <= root <= 103:
+        raise ValueError('--root 须在 0 到 103 之间')
+    if transpose not in ('auto', 'none'):
+        raise ValueError('--transpose 仅支持 auto 或 none')
+    if bpm is not None and (not math.isfinite(bpm) or bpm <= 0):
+        raise ValueError('--bpm 须为正数')
+    if not 0 <= int(pitch_level or 0) <= 11:
+        raise ValueError('--pitch-level 须在 0 到 11 之间')
+    if not math.isfinite(grid) or grid < 0:
+        raise ValueError('--grid 须为非负数')
+    if not isinstance(max_poly, int) or max_poly < 0:
+        raise ValueError('--max-poly 须为非负整数')
+    if png and png_mode not in ('keys', 'numbers'):
+        raise ValueError('--png-mode 仅支持 keys 或 numbers')
+    if png and (not isinstance(png_max_rows, int) or png_max_rows < 0):
+        raise ValueError('--png-max-rows 须为非负整数')
+
+
 def run(source, out_dir=None, name=None, author=None, transcribed=None,
         pitch_level=0, max_poly=0, grid=0.25, instruments=None,
         work_dir=None, on_step=None, on_progress=None, on_log=None,
         png=False, png_mode='keys', png_light=False, png_max_rows=8,
-        preview=False):
+        preview=False, root=60, transpose='auto', bpm=None, virtual_notes=False):
     """跑完整流程。
 
     默认只产出一样东西：SkyStudio 琴谱 .txt。
@@ -148,27 +179,32 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
     source : str  视频链接 / 音频文件 / 视频文件 / MIDI 文件
     out_dir: str  输出目录（默认当前目录）
     instruments : list  只保留这些乐器，如 ['acoustic_piano']
+    work_dir : str  中间文件目录。直接调用 run 会保留音频和 MIDI，供调用方使用。
+                    本地 MIDI 默认无中间目录，返回的 work_dir 为 None。
     png : bool    是否额外导出图片（默认 False）
     preview : bool  是否计算简谱预览（默认 False）
     """
-    t0 = time.time()
+    t0 = time.monotonic()
+    src = os.fspath(source or '').strip()
+    if not src:
+        raise RuntimeError("没有给我任何链接或文件")
+    _require_converter()
+    _check_options(root, transpose, bpm, pitch_level, grid, max_poly, png, png_mode, png_max_rows)
+    is_midi_input = is_local_midi(src)
+    if is_midi_input and not os.path.isfile(src):
+        raise RuntimeError("找不到 MIDI 文件 " + src)
     out_dir = os.path.abspath(out_dir or os.getcwd())
     os.makedirs(out_dir, exist_ok=True)
-    tmp = work_dir or tempfile.mkdtemp(prefix='m2s-skill-')
-    os.makedirs(tmp, exist_ok=True)
+    tmp = work_dir
+    if not is_midi_input:
+        tmp = tmp or tempfile.mkdtemp(prefix='m2s-skill-')
+        os.makedirs(tmp, exist_ok=True)
 
     def step(msg):
         if on_step:
             on_step(msg)
 
     result = {'steps': [], 'work_dir': tmp}
-
-    src = (source or '').strip()
-    if not src:
-        raise RuntimeError("没有给我任何链接或文件")
-
-    ext = os.path.splitext(src)[1].lower()
-    is_midi_input = ext in ('.mid', '.midi') and os.path.isfile(src)
 
     if is_midi_input:
         step("输入已经是 MIDI，跳过下载和转谱")
@@ -191,7 +227,7 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
             audio, instruments=instruments, on_progress=on_progress,
         )
         base = name or os.path.splitext(os.path.basename(audio))[0]
-        midi_path = os.path.join(tmp, base + '.mid')
+        midi_path = os.path.join(tmp, _file_stem(base) + '.mid')
         with open(midi_path, 'wb') as f:
             f.write(midi_bytes)
         result['midi'] = midi_path
@@ -202,11 +238,11 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
     step("正在转换成光遇 15 键琴谱…")
     if not name:
         name = os.path.splitext(os.path.basename(midi_path))[0]
-    out_txt = os.path.join(out_dir, name + '.txt')
+    out_txt = os.path.join(out_dir, _file_stem(name) + '.txt')
     sheet = midi_to_sheet(
         midi_path, out_txt, name=name, author=author, transcribed=transcribed,
         pitch_level=pitch_level, max_poly=max_poly, grid=grid,
-        want_preview=preview,
+        want_preview=preview, root=root, transpose=transpose, bpm=bpm, virtual_notes=virtual_notes,
     )
     result.update(sheet)
     result['midi'] = midi_path
@@ -223,7 +259,7 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
         else:
             result['png_skipped'] = True
 
-    result['elapsed_s'] = round(time.time() - t0, 1)
+    result['elapsed_s'] = round(time.monotonic() - t0, 1)
     step("完成")
     return result
 
@@ -238,10 +274,17 @@ def format_report(r):
     lines.append('已生成光遇琴谱：' + r['out'])
     lines.append('')
     lines.append('源音符 %d → 输出音符 %d' % (info.get('src', 0), len(r.get('notes') or [])))
-    lines.append('移调 %+d 半音    bpm %.1f' % (info.get('transpose', 0), info.get('bpm', 0)))
+    lines.append('移调 %+d 半音    谱面 BPM %.6g' % (info.get('transpose', 0), info.get('bpm', 0)))
     lines.append('映射：精确 %d / 八度折叠 %d / 半音吸附 %d / 同键合并 %d / 超复音丢弃 %d' % (
         st.get('exact', 0), st.get('octave', 0), st.get('snapped', 0),
         st.get('merged', 0), st.get('dropped', 0)))
+    if 'playability' in info:
+        lines.append('旋律可弹性 %.1f%%' % info['playability'])
+    if 'unit_ms' in info:
+        lines.append('时间网格 %d ms，%s' % (
+            info['unit_ms'], '间隔校验通过' if info.get('grid_ok') else '可能不兼容 SkyStudio，建议尝试 --grid 0.25'))
+    if st.get('virtual'):
+        lines.append('实验性虚音 %d 组' % st['virtual'])
     if mel:
         lines.append('主旋律保留 %d/%d（%.1f%%）' % (
             mel.get('kept', 0), mel.get('total', 0), mel.get('rate', 0)))

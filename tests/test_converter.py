@@ -1,0 +1,110 @@
+"""在本地用真实转换器验证 Skill 入口。下载与转谱服务由测试替身提供。"""
+from pathlib import Path
+
+import pytest
+
+import muscriptor2sky
+from muscriptor2sky.core import read_sky, write_midi_file
+from m2s_skill import pipeline
+from m2s_skill.cli import main
+
+
+def _midi(path, pitches=(48, 60, 64, 67), starts=(0, 0, 0, 0)):
+    events = []
+    for p, tick in zip(pitches, starts):
+        events.extend([(tick, 0x90, p, 90), (tick + 120, 0x80, p, 64)])
+    write_midi_file(str(path), events, 480)
+    return path
+
+
+def test_local_midi_works_offline_and_merges_before_limit(tmp_path, monkeypatch):
+    def unexpected(*a, **kw):
+        pytest.fail("本地 MIDI 不应联网或转码")
+    monkeypatch.setattr(pipeline.F, "prepare_audio", unexpected)
+    monkeypatch.setattr(pipeline.T, "transcribe", unexpected)
+    source = _midi(tmp_path / "原曲.mid")
+    folder = tmp_path / "output"
+    result = pipeline.run(source, out_dir=folder, transpose="none", max_poly=3)
+    assert result["work_dir"] is None
+    assert list(folder.iterdir()) == [folder / "原曲.txt"]
+    assert result["verify"]["polyphony"] == 3
+    assert result["info"]["stat"]["merged"] == 1
+    assert [k for _, _, k in read_sky(result["out"])[0]["notes"]] == [0, 2, 4]
+    assert "preview" not in result and "png" not in result
+    assert "旋律可弹性" in pipeline.format_report(result)
+
+
+def test_cli_passes_grid_bpm_root_and_preview(tmp_path, capsys):
+    source = _midi(tmp_path / "src.mid", [57, 59, 61], [0, 10, 480])
+    argv = [str(source), "-o", str(tmp_path), "--grid", "0", "--bpm", "60",
+            "--root", "57", "--transpose", "none", "--preview"]
+    assert main(argv) == 0
+    song = read_sky(tmp_path / "src.txt")[0]
+    assert song["notes"] == [(0, 1, 0), (21, 1, 1), (1000, 1, 2)]
+    output = capsys.readouterr().out
+    assert "可能不兼容" in output and "简谱预览" in output
+
+
+def test_virtual_pair_budget_and_optional_png(tmp_path):
+    source = _midi(tmp_path / "src.mid", [61], [0])
+    opts = dict(out_dir=tmp_path, transpose="none", virtual_notes=True)
+    assert pipeline.run(source, max_poly=2, **opts)["verify"]["polyphony"] == 1
+    result = pipeline.run(source, max_poly=3, png=True, png_mode="numbers", **opts)
+    assert result["verify"]["polyphony"] == 3
+    assert Path(result["png"][0]).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_audio_route_calls_same_converter(tmp_path, monkeypatch):
+    payload = _midi(tmp_path / "result.mid").read_bytes()
+    monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: "test.wav")
+    monkeypatch.setattr(pipeline.T, "transcribe", lambda *a, **kw: (payload, {}))
+    result = pipeline.run("demo.mp3", work_dir=tmp_path, out_dir=tmp_path, name="test",
+                          transpose="none", max_poly=3)
+    assert result["verify"]["polyphony"] == 3
+    assert Path(result["midi"]).read_bytes() == payload
+
+
+def test_incompatible_core_stops_before_download(tmp_path, monkeypatch):
+    monkeypatch.setattr(muscriptor2sky, "__version__", "1.6.2")
+    monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: pytest.fail("不应下载"))
+    with pytest.raises(RuntimeError, match="1.7.0"):
+        pipeline.run("https://example.com/test", out_dir=tmp_path)
+
+
+@pytest.mark.parametrize("bad", [
+    {"root": 104}, {"grid": float("nan")}, {"bpm": 0}, {"transpose": "invalid"},
+    {"max_poly": -1}, {"pitch_level": 12}, {"png": True, "png_max_rows": -1},
+])
+def test_bad_option_stops_before_audio(tmp_path, monkeypatch, bad):
+    monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: pytest.fail("不应下载"))
+    with pytest.raises(ValueError):
+        pipeline.run("https://example.com/test", out_dir=tmp_path, **bad)
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_cli_cleans_only_intermediate_files(tmp_path, monkeypatch, fail):
+    uploaded = []
+    payload = _midi(tmp_path / "result.mid").read_bytes()
+    source = tmp_path / "原曲.wav"
+    source.write_bytes(b"local audio")
+
+    def prepare(src, work_dir, **kwargs):
+        uploaded.append(Path(work_dir) / "audio.mp3")
+        uploaded[0].write_bytes(b"temporary")
+        return str(uploaded[0])
+
+    def transcribe(*args, **kwargs):
+        if fail:
+            raise pipeline.T.TranscribeError("转谱中断")
+        return payload, {}
+
+    monkeypatch.setattr(pipeline.F, "prepare_audio", prepare)
+    monkeypatch.setattr(pipeline.T, "transcribe", transcribe)
+    result = main([str(source), "-o", str(tmp_path), "-n", "AC/DC: Live", "--quiet"])
+    assert result == int(fail)
+    assert source.read_bytes() == b"local audio"
+    assert not uploaded[0].parent.exists()
+    out = tmp_path / "AC_DC_ Live.txt"
+    assert out.exists() == (not fail)
+    if not fail:
+        assert read_sky(out)[0]["name"] == "AC/DC: Live"

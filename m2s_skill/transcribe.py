@@ -31,6 +31,7 @@ muscriptor API 客户端
 from __future__ import annotations
 
 import base64
+from contextlib import closing
 import json
 import mimetypes
 import os
@@ -60,43 +61,35 @@ class _ServerBusy(Exception):
 
 
 def _build_multipart(file_path, file_name, fields):
-    """手工拼 multipart/form-data。
-
-    不用 requests 是因为本项目坚持零第三方依赖 ——
-    用户可能是被 Agent 临时调用，不该先要求他装一堆包。
-    """
+    """返回请求体迭代器、边界和字节数。每次重试都会重新打开文件。"""
     boundary = "----m2sskill" + uuid.uuid4().hex
-    out = []
-    for k, v in (fields or {}).items():
-        if isinstance(v, (list, tuple)):
-            for item in v:
-                out.append(
-                    ("--%s\r\n" % boundary).encode()
-                    + ('Content-Disposition: form-data; name="%s"\r\n\r\n' % k).encode()
-                    + ("%s\r\n" % item).encode()
-                )
-        else:
-            out.append(
-                ("--%s\r\n" % boundary).encode()
-                + ('Content-Disposition: form-data; name="%s"\r\n\r\n' % k).encode()
-                + ("%s\r\n" % v).encode()
+    parts = []
+    for key, value in (fields or {}).items():
+        values = value if isinstance(value, (list, tuple)) else (value,)
+        for item in values:
+            parts.append(
+                '--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n'
+                % (boundary, key, item)
             )
-
-    ctype = mimetypes.guess_type(file_name)[0] or "application/octet-stream"
-    with open(file_path, "rb") as f:
-        payload = f.read()
-    out.append(
-        ("--%s\r\n" % boundary).encode()
-        + (
-            'Content-Disposition: form-data; name="file"; filename="%s"\r\n'
-            % file_name
-        ).encode()
-        + ("Content-Type: %s\r\n\r\n" % ctype).encode()
-        + payload
-        + b"\r\n"
+    ext = os.path.splitext(file_name)[1].lower()
+    ctype = {".wav": "audio/wav", ".mp3": "audio/mpeg"}.get(ext)
+    ctype = ctype or mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+    file_name = file_name.replace('"', '%22').replace('\r', '%0D').replace('\n', '%0A')
+    parts.append(
+        '--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\n'
+        'Content-Type: %s\r\n\r\n' % (boundary, file_name, ctype)
     )
-    out.append(("--%s--\r\n" % boundary).encode())
-    return b"".join(out), boundary
+    header = ''.join(parts).encode('utf-8')
+    footer = ('\r\n--%s--\r\n' % boundary).encode('ascii')
+    length = len(header) + os.path.getsize(file_path) + len(footer)
+
+    def chunks():
+        yield header
+        with open(file_path, 'rb') as stream:
+            yield from iter(lambda: stream.read(128 * 1024), b'')
+        yield footer
+
+    return chunks(), boundary, length
 
 
 def check_server(endpoint=DEFAULT_ENDPOINT, timeout=15):
@@ -133,7 +126,7 @@ def transcribe(audio_path, endpoint=DEFAULT_ENDPOINT, instruments=None,
 
     返回
     ----
-    (midi_bytes, meta)  meta 含 bpm / beats_per_bar / note_count
+    (midi_bytes, meta)  meta 含 bpm / beats_per_bar / onset_delay 等
     """
     if not os.path.isfile(audio_path):
         raise TranscribeError("找不到音频文件：%s" % audio_path)
@@ -142,14 +135,14 @@ def transcribe(audio_path, endpoint=DEFAULT_ENDPOINT, instruments=None,
     if instruments:
         fields["instruments"] = list(instruments)
 
-    last_err = None
+    if not isinstance(retries, int) or retries < 0:
+        raise ValueError('retries 须为非负整数')
     for attempt in range(retries + 1):
         try:
             return _transcribe_once(
                 audio_path, endpoint, fields, timeout, on_progress
             )
         except _ServerBusy as e:
-            last_err = e
             if attempt < retries:
                 wait = min(60, 5 * (attempt + 1))
                 if on_progress:
@@ -160,11 +153,10 @@ def transcribe(audio_path, endpoint=DEFAULT_ENDPOINT, instruments=None,
                 "转谱服务当前繁忙，请稍后再试。\n"
                 "如果一直失败，可以改用网页版手动转：https://muscriptor.kyutai.org/"
             ) from e
-    raise TranscribeError(str(last_err))
 
 
 def _transcribe_once(audio_path, endpoint, fields, timeout, on_progress):
-    body, boundary = _build_multipart(
+    body, boundary, length = _build_multipart(
         audio_path, os.path.basename(audio_path), fields
     )
     url = endpoint.rstrip("/") + TRANSCRIBE_PATH
@@ -174,7 +166,7 @@ def _transcribe_once(audio_path, endpoint, fields, timeout, on_progress):
         method="POST",
         headers={
             "Content-Type": "multipart/form-data; boundary=%s" % boundary,
-            "Content-Length": str(len(body)),
+            "Content-Length": str(length),
             "User-Agent": _UA,
             "Origin": endpoint.rstrip("/"),
             "Referer": endpoint.rstrip("/") + "/",
@@ -183,19 +175,21 @@ def _transcribe_once(audio_path, endpoint, fields, timeout, on_progress):
     )
 
     try:
-        resp = urllib.request.urlopen(req, timeout=timeout)
+        with closing(body):
+            resp = urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.HTTPError as e:
-        if e.code in (429, 503, 502):
-            raise _ServerBusy("HTTP %d" % e.code)
-        detail = ""
-        try:
-            payload = json.loads(e.read().decode("utf-8", "replace"))
-            detail = payload.get("detail", "")
-        except Exception:
-            pass
-        raise TranscribeError(
-            "转谱服务返回错误 HTTP %d%s" % (e.code, ("：" + detail) if detail else "")
-        )
+        with e:
+            if e.code in (429, 503, 502):
+                raise _ServerBusy("HTTP %d" % e.code) from e
+            detail = ""
+            try:
+                payload = json.loads(e.read().decode("utf-8", "replace"))
+                detail = str(payload.get("detail", ""))
+            except (ValueError, AttributeError):
+                pass
+            raise TranscribeError(
+                "转谱服务返回错误 HTTP %d%s" % (e.code, ("：" + detail) if detail else "")
+            ) from e
     except urllib.error.URLError as e:
         raise TranscribeError(
             "连不上转谱服务（%s）。\n请检查网络，或改用网页版：https://muscriptor.kyutai.org/"
@@ -204,7 +198,7 @@ def _transcribe_once(audio_path, endpoint, fields, timeout, on_progress):
 
     midi_bytes = None
     meta = {}
-    started = time.time()
+    started = time.monotonic()
 
     with resp:
         for raw_line in resp:
@@ -219,7 +213,11 @@ def _transcribe_once(audio_path, endpoint, fields, timeout, on_progress):
             except json.JSONDecodeError:
                 continue
 
+            if not isinstance(ev, dict):
+                continue
             etype = ev.get("type")
+            if etype == "error":
+                raise TranscribeError("转谱服务报错：" + str(ev.get("message") or ev.get("error") or "未知错误"))
             if etype == "progress":
                 if on_progress:
                     on_progress(
@@ -230,14 +228,19 @@ def _transcribe_once(audio_path, endpoint, fields, timeout, on_progress):
                 data = ev.get("data")
                 if not data:
                     raise TranscribeError("服务端返回成功但没带 MIDI 数据")
-                midi_bytes = base64.b64decode(data)
+                try:
+                    midi_bytes = base64.b64decode(data)
+                except (ValueError, TypeError) as exc:
+                    raise TranscribeError("服务端返回的 MIDI 编码无效") from exc
                 grid = ev.get("beat_grid") or {}
+                if not isinstance(grid, dict):
+                    grid = {}
                 meta = {
                     "bpm": grid.get("bpm"),
                     "beats_per_bar": grid.get("beats_per_bar"),
                     "onset_delay": grid.get("onset_delay", 0),
                     "has_beat_grid": bool(grid),
-                    "elapsed_s": round(time.time() - started, 1),
+                    "elapsed_s": round(time.monotonic() - started, 1),
                 }
 
     if midi_bytes is None:

@@ -1,24 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-音视频下载
-==========
-
-把「用户丢过来的链接」变成「一个能喂给转谱服务的音频文件」。
-
-核心策略：尽量不下 ffmpeg 的依赖
----------------------------------
-视频平台通常提供两种流：
-
-  · 纯音频流（m4a / webm-opus）：B站、YouTube 都有。下载下来就能直接上传，
-    **不需要 ffmpeg**。
-  · 只有视频流（mp4）：小红书、抖音常见。必须抽音轨，**需要 ffmpeg**。
-
-所以这里的顺序是：
-
-  1. 先问 yt-dlp 有没有纯音频格式 -> 有就直接下，全程不碰 ffmpeg
-  2. 没有纯音频 -> 下视频，再让 ffmpeg 抽（此时 ffmpeg 是硬需求）
-  3. 连 yt-dlp 都没有 -> 明确告诉用户装什么，而不是假装能下
-"""
+"""音视频准备。由 yt-dlp 一次选出纯音频或带声音的视频，再按需转成 MP3。"""
 from __future__ import annotations
 
 import json
@@ -90,20 +71,10 @@ def probe(url):
     return None
 
 
-def _has_audio_only(info):
-    """判断探测结果里有没有「纯音频流」。"""
-    if not info:
-        return False
-    for f in info.get('formats') or []:
-        if f.get('vcodec') == 'none' and f.get('acodec') not in (None, 'none'):
-            return True
-    return False
-
-
 def download_audio(url, out_dir, on_log=None):
     """下载链接里的音频，返回本地文件路径。
 
-    优先只下音频流（不需要 ffmpeg）；实在没有纯音频流才下视频再抽。
+    让 yt-dlp 优先选纯音频流，找不到时再下载带声音的视频。
     """
     os.makedirs(out_dir, exist_ok=True)
     cmd = _ytdlp_cmd()
@@ -115,55 +86,35 @@ def download_audio(url, out_dir, on_log=None):
             "或者你自己把视频里的音频导成 mp3，把文件发给我。"
         )
 
-    info = probe(url)
-    audio_only = _has_audio_only(info)
-
-    out_tpl = os.path.join(out_dir, '%(title).80s.%(ext)s')
-
-    if audio_only:
-        # 路径 A：只下音频流，全程不需要 ffmpeg
-        base = list(cmd) + [
-            '--no-playlist', '--no-warnings',
-            '--format', 'bestaudio/best',
-            '--output', out_tpl,
-            url,
-        ]
-    else:
-        # 路径 B：没有纯音频流，下视频，稍后抽音轨
-        base = list(cmd) + [
-            '--no-playlist', '--no-warnings',
-            '--format', 'bestvideo+bestaudio/best',
-            '--output', out_tpl,
-            url,
-        ]
-
-    ok, log = _run(base)
+    # 把选择交给同一个 yt-dlp 进程，省掉一次独立的 --dump-json 和页面解析。
+    # 使用最终文件名，复用工作目录时不能按修改时间猜测本次下载的文件。
+    out_tpl = os.path.join(os.path.abspath(out_dir), '%(title).80s.%(ext)s')
+    ok, log = _run(list(cmd) + [
+        '--no-playlist', '--no-warnings', '--no-simulate',
+        '--format', 'bestaudio/best', '--output', out_tpl,
+        '--print', 'after_move:%(filepath)j', url,
+    ])
     if on_log:
         on_log(log[-2000:] if log else '')
     if not ok:
         raise DownloadError(_explain_download_failure(log))
 
-    files = _recent_media(out_dir)
-    if not files:
-        raise DownloadError('下载完成但没找到媒体文件，可能是链接不是视频页面')
-    return files[0]
-
-
-def _recent_media(d):
-    """目录里最近下载的媒体文件。"""
-    exts = ('.m4a', '.mp3', '.wav', '.webm', '.opus', '.flac', '.aac',
-            '.mp4', '.mkv', '.mov')
-    files = [os.path.join(d, f) for f in os.listdir(d)
-             if os.path.splitext(f)[1].lower() in exts]
-    files.sort(key=os.path.getmtime, reverse=True)
-    return files
+    for line in log.splitlines():
+        if not line.startswith('"'):
+            continue
+        try:
+            path = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(path, str) and os.path.isfile(path):
+            return path
+    raise DownloadError('下载完成但没有收到有效文件路径，请检查链接或升级 yt-dlp。')
 
 
 def prepare_audio(url_or_path, out_dir, on_log=None, on_note=None):
     """统一入口：链接或本地文件 -> 可直接上传的音频路径。
 
-    返回值是「能直接喂给转谱服务」的文件。可能是 m4a，也可能是 mp3 ——
-    转谱服务本身能处理多种容器，所以不强求转成 mp3。
+    MP3 与 WAV 可直接送给转谱服务，其余格式提取为单声道 MP3。
     """
     src = (url_or_path or '').strip()
 
@@ -174,10 +125,7 @@ def prepare_audio(url_or_path, out_dir, on_log=None, on_note=None):
 
     ext = os.path.splitext(media)[1].lower()
 
-    # 实测：转谱服务能稳定解码的只有 mp3 / wav。
-    # B站下载的是 m4a，直接上传会报 "Format not recognised"，
-    # 所以这里统一转成 mp3，而不是「看起来是音频就直接传」。
-    if ext == '.mp3':
+    if ext in ('.mp3', '.wav'):
         return media
 
     if not FF.have_ffmpeg():

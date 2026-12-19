@@ -3,14 +3,7 @@
 环境自检
 ========
 
-把整条链路上可能缺的东西一次查清，并且**分清哪些是硬需求、哪些是可绕过**。
-
-这一点很重要：早期版本把 ffmpeg 当硬性前置条件，结果 B站这种有纯音频流的
-平台明明不需要它，用户却被挡在门外。现在按实际情况分级：
-
-  硬需求：Python、muscriptor2sky、网络
-  建议有：yt-dlp（没有就只能转本地文件）
-  按需有：ffmpeg（转谱服务只吃 mp3/wav，所以基本都需要）
+检查完整的链接转谱流程。离线 MIDI 只要求 Python 和转换核心。
 """
 from __future__ import annotations
 
@@ -47,23 +40,16 @@ def check():
     if not ok:
         hard_ok = False
 
-    # muscriptor2sky
+    # 核心必须支持当前 Skill 的转换参数和时间网格。
+    from .pipeline import _require_converter
     try:
-        from .pipeline import _find_muscriptor2sky
-        found = _find_muscriptor2sky()
-    except Exception:
-        found = False
-
-    if found:
-        try:
-            import muscriptor2sky
-            ver = getattr(muscriptor2sky, '__version__', '?')
-            lines.append(_line('muscriptor2sky', True, '版本 ' + str(ver)))
-        except Exception:
-            lines.append(_line('muscriptor2sky', True, '已找到'))
-    else:
-        lines.append(_line('muscriptor2sky', False, 'pip install muscriptor2sky'))
+        ver = _require_converter()
+        lines.append(_line('muscriptor2sky', True, '版本 ' + ver))
+    except (RuntimeError, ImportError) as exc:
+        lines.append(_line('muscriptor2sky', False, str(exc)))
         hard_ok = False
+
+    local_ready = hard_ok
 
     # 转谱服务
     try:
@@ -103,6 +89,8 @@ def check():
 
     if hard_ok:
         lines.append('核心依赖齐全，可以开始用。')
+    elif local_ready:
+        lines.append('转谱服务暂不可用。本地 MIDI 仍可离线转换。')
     else:
         lines.append('有必需项缺失，先补齐上面的 [缺少] 项。')
 

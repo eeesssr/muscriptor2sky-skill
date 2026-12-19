@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import argparse
-import os
+from contextlib import nullcontext
 import sys
+import tempfile
 
-from . import pipeline
-from . import transcribe as T
-from .fetch import DownloadError, looks_like_url
+from . import __version__, pipeline
 
 
 def build_parser():
@@ -17,6 +16,7 @@ def build_parser():
         description='把视频链接 / 音频文件直接变成光遇 15 键琴谱（一条龙）',
         epilog='示例: muscriptor2sky-skill https://www.bilibili.com/video/BVxxxx',
     )
+    ap.add_argument("--version", action="version", version="%(prog)s " + __version__)
     ap.add_argument("source", nargs="?", default=None,
                     help="视频链接、音频文件，或 MIDI 文件")
     ap.add_argument("-o", "--out-dir", default=None, help="输出目录（默认当前目录）")
@@ -29,7 +29,12 @@ def build_parser():
     ap.add_argument("--max-poly", type=int, default=0,
                     help="同时发音上限，0=不限")
     ap.add_argument("--grid", type=float, default=0.25,
-                    help="量化网格（拍），默认 0.25")
+                    help="量化网格（拍），默认 0.25，0 保留原始毫秒时间")
+    ap.add_argument("--root", type=int, default=60, help="最低键 MIDI 音高，默认 60")
+    ap.add_argument("--transpose", choices=("auto", "none"), default="auto",
+                    help="auto 自动移调，none 保持原调")
+    ap.add_argument("--bpm", type=float, default=None, help="强制恒速，默认跟随 MIDI 变速")
+    ap.add_argument("--virtual-notes", action="store_true", help="启用实验性虚音，仍受复音上限约束")
     ap.add_argument("--piano-only", action="store_true",
                     help="只保留钢琴轨（转谱时过滤掉其它乐器）")
     ap.add_argument("--preview", action="store_true",
@@ -76,28 +81,21 @@ def main(argv=None):
             print('[转谱] ' + msg, file=sys.stderr)
 
     try:
-        r = pipeline.run(
-            args.source,
-            out_dir=args.out_dir,
-            name=args.name,
-            author=args.author,
-            transcribed=args.transcribed,
-            pitch_level=args.pitch_level,
-            max_poly=args.max_poly,
-            grid=args.grid,
-            instruments=instruments,
-            on_step=on_step,
-            on_progress=on_progress,
-            png=args.png,
-            png_mode=args.png_mode,
-            png_light=args.png_light,
-            png_max_rows=args.png_max_rows,
-            preview=args.preview,
-        )
-    except (DownloadError, T.TranscribeError) as e:
-        print('错误: ' + str(e), file=sys.stderr)
-        return 1
-    except RuntimeError as e:
+        # CLI 只交付琴谱和图片。中间音频和 MIDI 随工作目录清理，用户输入和输出留在原处。
+        work = (nullcontext() if pipeline.is_local_midi(args.source.strip())
+                else tempfile.TemporaryDirectory(prefix='m2s-skill-'))
+        with work as work_dir:
+            r = pipeline.run(
+                args.source, work_dir=work_dir,
+                out_dir=args.out_dir, name=args.name, author=args.author,
+                transcribed=args.transcribed, pitch_level=args.pitch_level,
+                max_poly=args.max_poly, grid=args.grid, root=args.root,
+                transpose=args.transpose, bpm=args.bpm, virtual_notes=args.virtual_notes,
+                instruments=instruments, on_step=on_step, on_progress=on_progress,
+                png=args.png, png_mode=args.png_mode, png_light=args.png_light,
+                png_max_rows=args.png_max_rows, preview=args.preview,
+            )
+    except (RuntimeError, OSError, ValueError) as e:
         print('错误: ' + str(e), file=sys.stderr)
         return 1
     except KeyboardInterrupt:

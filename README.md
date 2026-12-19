@@ -1,5 +1,7 @@
 # muscriptor2sky-skill
 
+**v1.7.0** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 把**一个视频链接**变成**一份光遇 15 键琴谱**。
@@ -34,7 +36,7 @@ AI：收到，正在下载…
 视频链接
    │  ① yt-dlp 下载 + ffmpeg 提取音频
    ▼
-音频 (mp3)
+音频 (mp3 / wav)
    │  ② POST https://muscriptor.kyutai.org/transcribe
    ▼
 MIDI
@@ -46,7 +48,7 @@ MIDI
 键位谱 PNG（--png）
 ```
 
-MIDI 转换由 `muscriptor2sky>=1.6.2` 提供，包含 tempo 变化处理、同音高重叠音符配对，以及面向 15 键的旋律与和声优化。
+MIDI 转换由 `muscriptor2sky>=1.7.0` 提供，包含 tempo 变化处理、同音高重叠音符配对，以及面向 15 键的旋律与和声优化。
 
 ### 关键决定：内置命令行版，不去操作网页
 
@@ -74,7 +76,21 @@ POST /transcribe   multipart/form-data  (file, 可选 instruments)
 
 ## 安装
 
-在支持 Agent Skills 的 Agent 对话中说：「帮我安装这个 skill：https://github.com/eeesssr/muscriptor2sky-skill」即可。
+在支持 Agent Skills 的客户端中安装整个仓库，保留根目录的 [SKILL.md](SKILL.md) 和 `m2s_skill/`。如果只需要命令行，可以在 Python 虚拟环境中直接使用 GitHub 标签安装两个包。
+
+```bash
+python -m pip install "https://github.com/eeesssr/muscriptor2sky/archive/refs/tags/v1.7.0.zip" "https://github.com/eeesssr/muscriptor2sky-skill/archive/refs/tags/v1.7.0.zip"
+python -m m2s_skill --version
+```
+
+如果已经下载本仓库，在仓库根目录运行以下命令。显式指定核心包的标签可以避免包索引上的版本滞后。
+
+```bash
+python -m pip install "https://github.com/eeesssr/muscriptor2sky/archive/refs/tags/v1.7.0.zip" .
+python -m m2s_skill --check
+```
+
+本地 MIDI 可离线转换，不依赖转谱服务。音频和视频流程会把音频发送给第三方 MuScriptor 服务。全量环境检查包括网络连通性，服务不可用时仍可使用本地 MIDI。
 
 ### 运行依赖
 
@@ -87,7 +103,7 @@ Skill 运行时会使用以下组件：
 | `imageio-ffmpeg` | 音频转码，**自带静态 ffmpeg 二进制** |
 | `Pillow` | 图片导出（`--png`） |
 
-`imageio-ffmpeg` 自带 ffmpeg 可执行文件，不需要单独安装系统级 ffmpeg。
+`imageio-ffmpeg` 自带 ffmpeg 可执行文件，不需要单独安装系统级 ffmpeg。MP3 和 WAV 直接上传，其他格式先转成单声道 MP3。上传时每次读取 128 KiB，并保留完整的请求长度。
 
 ## 用法
 
@@ -121,7 +137,11 @@ muscriptor2sky-skill --check
 | `--transcribed` | 转谱者署名，默认留空 |
 | `--pitch-level` | 定调 0-11，**默认 0 = C 调（游戏默认，推荐）** |
 | `--max-poly` | 同时发音上限，0 = 不限 |
-| `--grid` | 量化网格（拍），默认 0.25 |
+| `--grid` | 量化网格（拍），默认 0.25。0 保留原始毫秒时间，可能出现网格兼容提示 |
+| `--root` | 最低键 MIDI 音高，默认 60，范围 0–103 |
+| `--transpose` | 自动移调 `auto`（默认）或保持原调 `none` |
+| `--bpm` | 强制恒速，默认保留 MIDI 速度变化 |
+| `--virtual-notes` | 实验性虚音，只在复音名额充足时添加 |
 | `--piano-only` | 只保留钢琴轨 |
 | `--preview` | 额外打印简谱预览（**默认不打印**） |
 | `--png` | 额外导出键位谱图片（**默认不导出**） |
@@ -129,7 +149,8 @@ muscriptor2sky-skill --check
 | `--png-light` | 图片白底，适合打印 |
 | `--png-max-rows` | 每张图最多几行，默认 8；0 = 单张长图 |
 | `--quiet` | 只输出结果路径 |
-| `--check` | 只检查环境 |
+| `--check` | 检查核心版本、转谱服务、下载和转码环境 |
+| `--version` | 打印 Skill 版本 |
 
 ### 默认只出一份 .txt
 
@@ -170,11 +191,11 @@ muscriptor2sky-skill "https://www.bilibili.com/video/BV1xxxx" -n "晴天" --png
 仓库根目录的 [`SKILL.md`](SKILL.md) 是给 AI Agent 读的说明书，
 包含什么时候该用它、怎么调用、出错怎么办。
 
-把它放进你的 skills 目录，Agent 就会在用户发链接时自动调用。
+把完整仓库放进客户端的 skills 目录。用户要求把链接或文件转为光遇琴谱时，Agent 可以按说明调用。
 
 ## 平台支持情况
 
-实测（2026-12）：
+以下是项目早期的平台测试记录（2026-12）。耗时受网络和转谱服务负载影响。
 
 | 平台 | 链接可解析 | 纯音频流 | 需要 ffmpeg | 实测结果 |
 |---|---|---|---|---|
@@ -184,7 +205,7 @@ muscriptor2sky-skill "https://www.bilibili.com/video/BV1xxxx" -n "晴天" --png
 | 抖音 | 视情况 | ✗ 多数只有 mp4 | 需要 | 同小红书 |
 
 同一首歌（《愿与愁》）用 B站和小红书两个链接分别跑，
-转出来的简谱开头高度一致，说明转谱是准确的：
+两次生成的简谱开头相似。
 
 ```
 B站:      0.00s [4 3' 6']   0.29s [1' 4']   0.49s [3' 4']   0.69s [1' 1'']
@@ -200,21 +221,23 @@ B站:      0.00s [4 3' 6']   0.29s [1' 4']   0.49s [3' 4']   0.69s [1' 1'']
 ## 输出
 
 ```
-已生成光遇琴谱：/path/to/晴天.txt
+已生成光遇琴谱：/path/to/DJ OKAWARI - Flower Dance.txt
 
-源音符 1842 → 输出音符 1120
-移调 +2 半音    bpm 128.0
-映射：精确 890 / 八度折叠 180 / 半音吸附 50 / 同键合并 40 / 超复音丢弃 0
-主旋律保留 620/620（100.0%）
+源音符 2584 → 输出音符 2242
+移调 +1 半音    谱面 BPM 2400
+映射：精确 1348 / 八度折叠 846 / 半音吸附 48 / 同键合并 342 / 超复音丢弃 0
+旋律可弹性 97.7%
+时间网格 25 ms，间隔校验通过
+主旋律保留 1314/1314（100.0%）
 定调 pitchLevel = 0（C 调，游戏默认，直接能弹）
-格式自检：UTF-16LE(BOM) | 音符 1120 | 最大复音 3 | 时长 214.5s
-图片：8 张（晴天-1.png … 晴天-8.png）
-总耗时 143.2 秒
+格式自检：UTF-16LE(BOM) | 音符 2242 | 最大复音 6 | 时长 261.9s
 ```
 
 生成的 `.txt` 是 SkyStudio 谱面规范（UTF-16LE + BOM），
 可以直接导入 SkyStudio 或各种光遇自动弹琴工具。
 加了 `--png` 的话还会多出一组键位谱图片，照着图片就能弹。
+
+以上数据来自核心仓库的 [Flower Dance 示例](https://github.com/eeesssr/muscriptor2sky/tree/v1.7.0/examples/flower-dance)。谱面 BPM 表示文件的计时刻度。例如 2400 BPM 表示每格 25 ms，原曲的一拍可以占多个格。旋律可弹性表示移调后不需要半音吸附的旋律音占比，主旋律保留率统计实际写出的旋律音。
 
 ## 常见问题
 
@@ -230,6 +253,27 @@ muscriptor 是免费公共服务，会限流。skill 会自动重试两次；
 
 **视频下不下来？**
 需要登录的视频（私密、会员）下不了，让用户自己导出音频。
+
+## 更新日志
+
+### v1.7.0（2026-12-19）
+
+- 版本号与核心同步到 1.7.0。下载或转谱前检查核心版本，发现旧版时给出 GitHub 安装命令。
+- 跟随新版时间网格、旋律吸附、同键合并与复音分配。新增 `--root`、`--transpose`、`--bpm`、`--virtual-notes` 和 `--version`。
+- 报告区分谱面 BPM、旋律可弹性和主旋律保留率，网格有兼容风险时单独提示。回读校验失败会明确报错。
+- 本地 MIDI 跳过网络和临时音频目录。默认仍只输出 txt，按需预览、逐页保存 PNG。
+- 让 yt-dlp 一次完成格式选择和下载，按实际返回的文件路径读取。MP3 和 WAV 跳过转码。上传音频分块读取，服务繁忙时从头重试。
+- 参数错误在下载前报告。命令行退出时清理临时音频与 MIDI。曲名中的文件名特殊字符只影响保存路径，保留谱内标题。
+- 增加本地 MIDI、下载路径、音频上传与重试、临时目录清理、虚音上限和旧版核心检查的离线回归测试。
+
+## 开发测试
+
+```bash
+python -m pip install pytest
+python -m pytest -q
+```
+
+先按上文安装依赖。默认不向外部服务发送音频。需要验证实时转谱时，可用 `python -m pytest tests/test_live.py --run-live` 发送测试生成的合成音频。
 
 ## 相关
 

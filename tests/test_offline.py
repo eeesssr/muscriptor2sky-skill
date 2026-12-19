@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """离线单元测试：不联网、不需要 yt-dlp/ffmpeg。"""
 import base64
+import io
+import urllib.error
 import json
 import os
 import sys
@@ -49,28 +51,41 @@ def test_ensure_audio_file_missing(tmp_path):
     assert "找不到文件" in str(ei.value)
 
 
-def test_has_audio_only_detects_bilibili_style():
-    """B站式：有 vcodec=none 的纯音频流。"""
-    info = {'formats': [
-        {'format_id': '30216', 'vcodec': 'none', 'acodec': 'mp4a.40.2', 'ext': 'm4a'},
-        {'format_id': '30016', 'vcodec': 'avc1', 'acodec': 'none', 'ext': 'mp4'},
-    ]}
-    assert F._has_audio_only(info) is True
+def test_download_selects_audio_once_and_uses_exact_path(tmp_path, monkeypatch):
+    """选择格式只调用一次 yt-dlp，即使工作目录里还有更新的旧文件。"""
+    actual = tmp_path / "曲目 01.m4a"
+    actual.write_bytes(b'new')
+    (tmp_path / "old.mp4").write_bytes(b'old')
+    os.utime(actual, (100, 100))
+    calls = []
+
+    def download(cmd, **kwargs):
+        calls.append(cmd)
+        return True, json.dumps(str(actual)) + '\n'
+
+    monkeypatch.setattr(F, "_ytdlp_cmd", lambda: ["yt-dlp"])
+    monkeypatch.setattr(F, "_run", download)
+    assert F.download_audio("https://example.com/video", tmp_path) == str(actual)
+    assert len(calls) == 1
+    cmd = calls[0]
+    assert cmd[cmd.index("--format") + 1] == "bestaudio/best"
+    assert cmd[cmd.index("--print") + 1] == "after_move:%(filepath)j"
 
 
-def test_has_audio_only_detects_xhs_style():
-    """小红书式：只有音视频合一的 mp4。"""
-    info = {'formats': [
-        {'format_id': '0', 'vcodec': 'h264', 'acodec': 'aac', 'ext': 'mp4'},
-    ]}
-    assert F._has_audio_only(info) is False
+def test_download_never_returns_previous_file(tmp_path, monkeypatch):
+    (tmp_path / "old.mp4").write_bytes(b'old')
+    monkeypatch.setattr(F, "_ytdlp_cmd", lambda: ["yt-dlp"])
+    monkeypatch.setattr(F, "_run", lambda cmd: (True, "no download"))
+    with pytest.raises(F.DownloadError, match="文件路径"):
+        F.download_audio("https://example.com/video", tmp_path)
 
 
-def test_has_audio_only_handles_empty():
-    """探测失败（None/空）不能崩。"""
-    assert F._has_audio_only(None) is False
-    assert F._has_audio_only({}) is False
-    assert F._has_audio_only({'formats': []}) is False
+def test_supported_audio_skips_transcoding(tmp_path, monkeypatch):
+    monkeypatch.setattr(FF, "have_ffmpeg", lambda: pytest.fail("不应转码"))
+    for ext in ('.WAV', '.mp3'):
+        src = tmp_path / ("sample" + ext)
+        src.write_bytes(b"sound")
+        assert F.prepare_audio(str(src), tmp_path) == str(src)
 
 
 def test_build_multipart_structure(tmp_path):
@@ -78,7 +93,9 @@ def test_build_multipart_structure(tmp_path):
     p = tmp_path / 'a.wav'
     payload = b'RIFFxxxxWAVE'
     p.write_bytes(payload)
-    body, boundary = T._build_multipart(str(p), 'a.wav', {})
+    chunks, boundary, length = T._build_multipart(str(p), 'a.wav', {})
+    body = b''.join(chunks)
+    assert len(body) == length
     assert body.startswith(b'--' + boundary.encode())
     assert body.endswith(b'--' + boundary.encode() + b'--\r\n')
     assert b'name="file"' in body
@@ -91,29 +108,52 @@ def test_build_multipart_with_instruments(tmp_path):
     """instruments 字段要能传。"""
     p = tmp_path / 'a.mp3'
     p.write_bytes(b'ID3')
-    body, _ = T._build_multipart(str(p), 'a.mp3',
-                                 {'instruments': ['acoustic_piano']})
+    chunks, _, length = T._build_multipart(str(p), 'a.mp3', {'instruments': ['acoustic_piano']})
+    body = b''.join(chunks)
+    assert len(body) == length
     assert b'name="instruments"' in body
     assert b'acoustic_piano' in body
 
 
-def test_sse_lines_are_json():
-    """我们解析「每行 data: {json}」，格式必须稳定。"""
-    events = [
-        {"type": "progress", "completed": 0, "total": 2},
-        {"type": "transcription_complete", "data": "TVRoZAAAAAYAAAAB"},
-    ]
-    raw = ''.join('data: ' + json.dumps(e) + '\n\n' for e in events).encode()
-    lines = [l for l in raw.decode().splitlines() if l.startswith('data:')]
-    assert len(lines) == 2
-    for l in lines:
-        assert 'type' in json.loads(l[5:].strip())
+def test_multipart_streams_and_rewinds_after_busy(tmp_path, monkeypatch):
+    """对照真实的 Request 对象验证大文件、重试和响应事件。"""
+    p = tmp_path / "合成音频.wav"
+    sound = bytes(range(256)) * 1700
+    p.write_bytes(sound)
+    midi = b"MThd" + bytes(20)
+    response = (
+        'data: {"type":"progress","completed":1,"total":2}\n\n'
+        'data: {"type":"transcription_complete","data":"%s","beat_grid":{"bpm":93}}\n\n'
+        % base64.b64encode(midi).decode()
+    ).encode()
+    calls, events = [], []
+
+    def send(req, timeout):
+        chunks = list(req.data)
+        calls.append(len(chunks))
+        assert len(chunks) > 3 and max(map(len, chunks)) <= 128 * 1024
+        assert int(req.get_header("Content-length")) == sum(map(len, chunks))
+        assert b''.join(chunks[1:-1]) == sound
+        assert b"acoustic_piano" in chunks[0]
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(req.full_url, 503, "Busy", {}, io.BytesIO())
+        return io.BytesIO(response)
+
+    monkeypatch.setattr(T.urllib.request, "urlopen", send)
+    monkeypatch.setattr(T.time, "sleep", lambda sec: None)
+    data, meta = T.transcribe(p, instruments=["acoustic_piano"],
+                              on_progress=lambda a, b, msg: events.append((a, b)))
+    assert len(calls) == 2 and events[-1] == (1, 2)
+    assert data == midi and meta["bpm"] == 93
 
 
-def test_base64_midi_roundtrip():
-    fake = b'MThd' + b'\x00' * 20
-    b64 = base64.b64encode(fake).decode()
-    assert base64.b64decode(b64)[:4] == b'MThd'
+def test_sse_failure_reports_server_message(tmp_path, monkeypatch):
+    p = tmp_path / "clip.mp3"
+    p.write_bytes(b"test")
+    response = b'data: {"type":"error","message":"invalid audio"}\n\n'
+    monkeypatch.setattr(T.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(response))
+    with pytest.raises(T.TranscribeError, match="invalid audio"):
+        T.transcribe(p)
 
 
 def test_error_types_are_runtime_errors():
@@ -185,7 +225,8 @@ def test_midi_to_sheet_requires_muscriptor2sky(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, '_find_muscriptor2sky', lambda: False)
     with pytest.raises(RuntimeError) as ei:
         pipeline.midi_to_sheet(str(tmp_path / 'a.mid'), str(tmp_path / 'a.txt'))
-    assert "pip install muscriptor2sky" in str(ei.value)
+    assert "pip install" in str(ei.value)
+    assert "muscriptor2sky/archive/refs/tags/v1.7.0.zip" in str(ei.value)
 
 
 def test_run_rejects_empty_source():
