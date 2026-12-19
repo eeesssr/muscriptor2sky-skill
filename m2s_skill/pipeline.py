@@ -25,7 +25,7 @@ from . import fetch as F
 from . import transcribe as T
 
 
-CORE_INSTALL = "python -m pip install https://github.com/eeesssr/muscriptor2sky/archive/refs/tags/v1.7.0.zip"
+CORE_INSTALL = "python -m pip install https://github.com/eeesssr/muscriptor2sky/archive/refs/tags/v1.7.1.zip"
 
 
 def _find_muscriptor2sky():
@@ -48,12 +48,12 @@ def _find_muscriptor2sky():
 def _require_converter():
     """在下载或调用转谱服务前检查版本，避免装有旧核心时静默回退。"""
     if not _find_muscriptor2sky():
-        raise RuntimeError("没有找到 muscriptor2sky。请安装核心 1.7.0 或更高版本。\n" + CORE_INSTALL)
+        raise RuntimeError("没有找到 muscriptor2sky。请安装核心 1.7.1 或更高版本。\n" + CORE_INSTALL)
     import muscriptor2sky
     version = getattr(muscriptor2sky, "__version__", "")
     match = re.match(r"^(\d+)\.(\d+)\.(\d+)", version)
-    if not match or tuple(map(int, match.groups())) < (1, 7, 0):
-        raise RuntimeError("需要 muscriptor2sky>=1.7.0，当前为 %s。\n%s" % (version or "未知", CORE_INSTALL))
+    if not match or tuple(map(int, match.groups())) < (1, 7, 1):
+        raise RuntimeError("需要 muscriptor2sky>=1.7.1，当前为 %s。\n%s" % (version or "未知", CORE_INSTALL))
     return version
 
 
@@ -111,7 +111,7 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
     return out
 
 
-def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=8,
+def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=0,
                  scale=2.0, title=None):
     """琴谱 txt -> 图片。没装 Pillow 就返回 None，不影响主流程。"""
     if not _find_muscriptor2sky():
@@ -122,7 +122,7 @@ def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=8,
         return None
 
     songs = read_sky(txt_path)
-    opts = RenderOptions(mode=mode, light=light, max_rows=max_rows,
+    opts = RenderOptions(mode=mode, light=light, cols_per_row=8, max_rows=max_rows,
                          scale=scale, title=title)
     out_png = out_png or (os.path.splitext(txt_path)[0] + '.png')
     try:
@@ -167,7 +167,7 @@ def _check_options(root, transpose, bpm, pitch_level, grid, max_poly, png, png_m
 def run(source, out_dir=None, name=None, author=None, transcribed=None,
         pitch_level=0, max_poly=0, grid=0.25, instruments=None,
         work_dir=None, on_step=None, on_progress=None, on_log=None,
-        png=False, png_mode='keys', png_light=False, png_max_rows=8,
+        png=False, png_mode='keys', png_light=False, png_max_rows=0,
         preview=False, root=60, transpose='auto', bpm=None, virtual_notes=False):
     """跑完整流程。
 

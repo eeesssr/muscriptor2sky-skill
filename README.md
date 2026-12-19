@@ -1,21 +1,17 @@
 # muscriptor2sky-skill
 
-**[v1.7.0](https://pypi.org/project/muscriptor2sky-skill/1.7.0/)** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
+**[v1.7.1](https://pypi.org/project/muscriptor2sky-skill/1.7.1/)** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
 
 [![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white)](https://pypi.org/project/muscriptor2sky-skill/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/eeesssr/muscriptor2sky-skill/blob/v1.7.1/LICENSE)
 
-把**一个视频链接**变成**一份光遇 15 键琴谱**。
+将视频链接、音频或本地 MIDI 转成光遇 15 键 SkyStudio 琴谱。加 `--png` 可以导出键位谱或数字谱，默认每行最多 8 格，每首一张竖向 PNG。
 
-甩个链接过来，剩下的全自动。
+**安装到支持 Agent Skills 的客户端**
 
-```
-你：https://www.bilibili.com/video/BV1xxxx
-AI：收到，正在下载…
-    正在转谱（音频 → MIDI），这首大概要 2 分钟…
-    正在转换成光遇琴谱…
-    好了 → 晴天.txt
-```
+> 帮我安装这个skill：https://github.com/eeesssr/muscriptor2sky-skill
+
+本地 MIDI 直接由 Python 核心离线转换。音频和视频需要把音频提交到第三方 MuScriptor 转谱服务。只需要本地 MIDI 和琴谱互转时，也可以下载 [Windows 桌面版 2.0.1](https://github.com/eeesssr/muscriptor2sky/releases/tag/desktop-v2.0.1)。
 
 ## 为什么做这个
 
@@ -49,7 +45,7 @@ MIDI
 键位谱 PNG（--png）
 ```
 
-MIDI 转换由 `muscriptor2sky>=1.7.0` 提供，包含 tempo 变化处理、同音高重叠音符配对，以及面向 15 键的旋律与和声优化。
+MIDI 转换由 `muscriptor2sky>=1.7.1` 提供，包含 tempo 变化处理、同音高重叠音符配对，以及面向 15 键的旋律与和声优化。
 
 ### 关键决定：内置命令行版，不去操作网页
 
@@ -79,18 +75,18 @@ POST /transcribe   multipart/form-data  (file, 可选 instruments)
 
 **从 [PyPI](https://pypi.org/project/muscriptor2sky-skill/) 安装或升级命令行工具**
 
-在 Python 虚拟环境里运行以下命令。pip 会自动安装转换核心 `muscriptor2sky>=1.7.0` 和其他依赖。
+在 Python 虚拟环境里运行以下命令。pip 会自动安装转换核心 `muscriptor2sky>=1.7.1` 和其他依赖。
 
 ```bash
 python -m pip install -U muscriptor2sky-skill
 python -m m2s_skill --version
 ```
 
-要固定两个包的版本，可用 `python -m pip install "muscriptor2sky-skill==1.7.0" "muscriptor2sky==1.7.0"`。
+要固定当前版本，可用 `python -m pip install "muscriptor2sky-skill==1.7.1" "muscriptor2sky==1.7.1"`。
 
 **在支持 Agent Skills 的客户端中安装**
 
-下载 [Skill 源码包](https://github.com/eeesssr/muscriptor2sky-skill/archive/refs/tags/v1.7.0.zip)，解压到客户端的 skills 目录，保留根目录的 [SKILL.md](SKILL.md) 和 `m2s_skill/`。切换到客户端使用的 Python 环境，在解压后的仓库根目录运行以下命令。
+下载 [Skill 1.7.1 源码包](https://github.com/eeesssr/muscriptor2sky-skill/archive/refs/tags/v1.7.1.zip)，解压到客户端的 skills 目录，保留根目录的 [SKILL.md](https://github.com/eeesssr/muscriptor2sky-skill/blob/v1.7.1/SKILL.md) 和 `m2s_skill/`。切换到客户端使用的 Python 环境，在解压后的仓库根目录运行以下命令。
 
 ```bash
 python -m pip install .
@@ -154,7 +150,7 @@ muscriptor2sky-skill --check
 | `--png` | 额外导出键位谱图片（**默认不导出**） |
 | `--png-mode` | `keys` 键位谱（默认）/ `numbers` 数字谱 |
 | `--png-light` | 图片白底，适合打印 |
-| `--png-max-rows` | 每张图最多几行，默认 8；0 = 单张长图 |
+| `--png-max-rows` | 默认 0，每首一张长图。设为正整数可指定每张行数 |
 | `--quiet` | 只输出结果路径 |
 | `--check` | 检查核心版本、转谱服务、下载和转码环境 |
 | `--version` | 打印 Skill 版本 |
@@ -190,12 +186,11 @@ muscriptor2sky-skill "https://www.bilibili.com/video/BV1xxxx" -n "晴天" --png
  4'  5'  6'  7'  1''
 ```
 
-想要简谱就用 `--png-mode numbers`。长曲子会自动按 8 行一张拆开，
-发微信不会被压糊。
+想要简谱就用 `--png-mode numbers`。两种谱都默认每行最多 8 格，每首一张竖向 PNG。要分张时可加 `--png-max-rows 8`。
 
 ## 作为 AI skill 使用
 
-仓库根目录的 [`SKILL.md`](SKILL.md) 是给 AI Agent 读的说明书，
+仓库根目录的 [`SKILL.md`](https://github.com/eeesssr/muscriptor2sky-skill/blob/v1.7.1/SKILL.md) 是给 AI Agent 读的说明书，
 包含什么时候该用它、怎么调用、出错怎么办。
 
 把完整仓库放进客户端的 skills 目录。用户要求把链接或文件转为光遇琴谱时，Agent 可以按说明调用。
@@ -263,6 +258,12 @@ muscriptor 是免费公共服务，会限流。skill 会自动重试两次；
 
 ## 更新日志
 
+### v1.7.1（2026-12-20）
+
+- 依赖 Python 核心 `muscriptor2sky>=1.7.1`，分段绘制长图，数字谱保留同一时刻的全部键位。
+
+- 命令行与 Python 入口的图片导出统一为每行 8 格、每首一张竖向长图。使用 `--png-max-rows 8` 可恢复每张 8 行的分页方式。
+
 ### v1.7.0（2026-12-19）
 
 - 版本号与核心同步到 1.7.0。下载或转谱前检查核心版本，发现旧版时给出 GitHub 安装命令。
@@ -291,7 +292,7 @@ python -m pytest -q
 
 ## 许可
 
-[MIT](LICENSE)
+[MIT](https://github.com/eeesssr/muscriptor2sky-skill/blob/v1.7.1/LICENSE)
 
 本项目只做格式转换，不附带任何乐谱。转谱他人作品请自行确认授权。
 本项目为独立第三方工具，与 Kyutai 无关联，未获其背书。

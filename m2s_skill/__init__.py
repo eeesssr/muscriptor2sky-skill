@@ -20,7 +20,7 @@ from .fetch import (
 )
 from .ffmpeg import find_ffmpeg, have_ffmpeg, install_hint
 
-__version__ = '1.7.0'
+__version__ = '1.7.1'
 
 __all__ = [
     'run', 'format_report', 'midi_to_sheet',

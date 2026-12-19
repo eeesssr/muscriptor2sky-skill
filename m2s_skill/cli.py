@@ -45,8 +45,8 @@ def build_parser():
                     help="图片版式：keys=键位谱（默认）| numbers=数字谱")
     ap.add_argument("--png-light", action="store_true",
                     help="图片用白底（适合打印）")
-    ap.add_argument("--png-max-rows", type=int, default=8,
-                    help="每张图最多几行，默认 8；0=单张长图")
+    ap.add_argument("--png-max-rows", type=int, default=0,
+                    help="默认每行 8 格，0 为整首长图；正整数指定每张行数")
     ap.add_argument("--quiet", action="store_true", help="只输出结果路径")
     ap.add_argument("--check", action="store_true",
                     help="检查环境（转谱服务、yt-dlp、ffmpeg、muscriptor2sky）")

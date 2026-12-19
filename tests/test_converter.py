@@ -65,9 +65,9 @@ def test_audio_route_calls_same_converter(tmp_path, monkeypatch):
 
 
 def test_incompatible_core_stops_before_download(tmp_path, monkeypatch):
-    monkeypatch.setattr(muscriptor2sky, "__version__", "1.6.2")
+    monkeypatch.setattr(muscriptor2sky, "__version__", "1.7.0")
     monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: pytest.fail("不应下载"))
-    with pytest.raises(RuntimeError, match="1.7.0"):
+    with pytest.raises(RuntimeError, match="1.7.1"):
         pipeline.run("https://example.com/test", out_dir=tmp_path)
 
 
@@ -108,3 +108,16 @@ def test_cli_cleans_only_intermediate_files(tmp_path, monkeypatch, fail):
     assert out.exists() == (not fail)
     if not fail:
         assert read_sky(out)[0]["name"] == "AC/DC: Live"
+
+@pytest.mark.parametrize("mode,width", [("keys", 1068), ("numbers", 708)])
+def test_png_default_vertical_and_optional_pages(tmp_path, mode, width):
+    from PIL import Image
+    source = _midi(tmp_path / "many.mid", [60]*257, [i*480 for i in range(257)])
+    assert main([str(source), "-o", str(tmp_path), "--png", "--png-mode", mode]) == 0
+    assert list(tmp_path.glob("*.png")) == [tmp_path / "many.png"]
+    with Image.open(tmp_path / "many.png") as picture:
+        picture.load()
+        assert picture.width == width
+        assert picture.height > 2 * width
+    report = pipeline.run(source, out_dir=tmp_path, png=True, png_mode=mode, png_max_rows=8)
+    assert len(report["png"]) == 5

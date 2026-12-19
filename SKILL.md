@@ -2,7 +2,7 @@
 name: muscriptor2sky-skill
 description: 用户明确想把 MIDI、音频、本地视频或视频链接转成光遇 15 键 SkyStudio 琴谱时使用。支持生成 txt、按需预览简谱或导出键位谱与数字谱 PNG。
 metadata:
-  version: "1.7.0"
+  version: "1.7.1"
 ---
 
 # muscriptor2sky-skill
@@ -18,12 +18,15 @@ metadata:
 
 在含本文件的仓库根目录、目标 Python 环境中运行。保留完整的 `m2s_skill/` 目录。
 
+解压包中有 `bundled/` 时，用下面的命令安装两个本地包。其余依赖由 pip 处理。
+
 ```bash
-python -m pip install "https://github.com/eeesssr/muscriptor2sky/archive/refs/tags/v1.7.0.zip" .
-python -m m2s_skill --version
+python -m pip install ./bundled/muscriptor2sky-1.7.1-py3-none-any.whl ./bundled/muscriptor2sky_skill-1.7.1-py3-none-any.whl
 ```
 
-依赖已就绪时直接转换。网络转谱有问题时用 `python -m m2s_skill --check` 检查核心版本、服务、下载工具和 ffmpeg。核心至少需要 `muscriptor2sky>=1.7.0`。网络检查失败不影响本地 MIDI。
+只有源码时执行 `python -m pip install .`。安装后运行 `python -m m2s_skill --version` 查看版本。
+
+依赖已就绪时直接转换。网络转谱有问题时用 `python -m m2s_skill --check` 检查核心版本、服务、下载工具和 ffmpeg。核心至少需要 `muscriptor2sky>=1.7.1`。网络检查失败不影响本地 MIDI。
 
 ## 执行
 
@@ -42,7 +45,7 @@ python -m m2s_skill "<链接或文件路径>" -o "<输出目录>" -n "曲名"
 | 指定游戏乐器定调 | `--pitch-level 0` 到 `11`，默认 0，仅写入元数据 |
 | 实验性虚音 | `--virtual-notes`，名额不足时跳过整组 |
 | 预览简谱 | `--preview` |
-| 分享或打印 | `--png` 生成键位谱，`--png --png-mode numbers` 生成数字谱。白底加 `--png-light`，每张默认 8 行，`--png-max-rows 0` 输出单张长图 |
+| 分享或打印 | `--png` 生成键位谱，`--png --png-mode numbers` 生成数字谱。白底加 `--png-light`，每行最多 8 格，每首默认一张竖向长图。仅在明确要求分页时添加 `--png-max-rows 8` |
 | 仅输出文件路径 | `--quiet` |
 
 ## 交付与排错
