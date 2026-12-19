@@ -1,7 +1,8 @@
 # muscriptor2sky-skill
 
-**v1.7.0** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
+**[v1.7.0](https://pypi.org/project/muscriptor2sky-skill/1.7.0/)** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
 
+[![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white)](https://pypi.org/project/muscriptor2sky-skill/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 把**一个视频链接**变成**一份光遇 15 键琴谱**。
@@ -76,17 +77,23 @@ POST /transcribe   multipart/form-data  (file, 可选 instruments)
 
 ## 安装
 
-在支持 Agent Skills 的客户端中安装整个仓库，保留根目录的 [SKILL.md](SKILL.md) 和 `m2s_skill/`。如果只需要命令行，可以在 Python 虚拟环境中直接使用 GitHub 标签安装两个包。
+**从 [PyPI](https://pypi.org/project/muscriptor2sky-skill/) 安装或升级命令行工具**
+
+在 Python 虚拟环境里运行以下命令。pip 会自动安装转换核心 `muscriptor2sky>=1.7.0` 和其他依赖。
 
 ```bash
-python -m pip install "https://github.com/eeesssr/muscriptor2sky/archive/refs/tags/v1.7.0.zip" "https://github.com/eeesssr/muscriptor2sky-skill/archive/refs/tags/v1.7.0.zip"
+python -m pip install -U muscriptor2sky-skill
 python -m m2s_skill --version
 ```
 
-如果已经下载本仓库，在仓库根目录运行以下命令。显式指定核心包的标签可以避免包索引上的版本滞后。
+要固定两个包的版本，可用 `python -m pip install "muscriptor2sky-skill==1.7.0" "muscriptor2sky==1.7.0"`。
+
+**在支持 Agent Skills 的客户端中安装**
+
+下载 [Skill 源码包](https://github.com/eeesssr/muscriptor2sky-skill/archive/refs/tags/v1.7.0.zip)，解压到客户端的 skills 目录，保留根目录的 [SKILL.md](SKILL.md) 和 `m2s_skill/`。切换到客户端使用的 Python 环境，在解压后的仓库根目录运行以下命令。
 
 ```bash
-python -m pip install "https://github.com/eeesssr/muscriptor2sky/archive/refs/tags/v1.7.0.zip" .
+python -m pip install .
 python -m m2s_skill --check
 ```
 
