@@ -49,7 +49,7 @@ def test_virtual_pair_budget_and_optional_png(tmp_path):
     source = _midi(tmp_path / "src.mid", [61], [0])
     opts = dict(out_dir=tmp_path, transpose="none", virtual_notes=True)
     assert pipeline.run(source, max_poly=2, **opts)["verify"]["polyphony"] == 1
-    result = pipeline.run(source, max_poly=3, png=True, png_mode="numbers", **opts)
+    result = pipeline.run(source, max_poly=3, png=True, png_mode="numbers", force=True, **opts)
     assert result["verify"]["polyphony"] == 3
     assert Path(result["png"][0]).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
@@ -67,7 +67,7 @@ def test_audio_route_calls_same_converter(tmp_path, monkeypatch):
 def test_incompatible_core_stops_before_download(tmp_path, monkeypatch):
     monkeypatch.setattr(muscriptor2sky, "__version__", "1.7.0")
     monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: pytest.fail("不应下载"))
-    with pytest.raises(RuntimeError, match="2.0.1"):
+    with pytest.raises(RuntimeError, match="2.0.2"):
         pipeline.run("https://example.com/test", out_dir=tmp_path)
 
 
@@ -119,7 +119,7 @@ def test_png_default_vertical_and_optional_pages(tmp_path, mode, width):
         picture.load()
         assert picture.width == width
         assert picture.height > 2 * width
-    report = pipeline.run(source, out_dir=tmp_path, png=True, png_mode=mode, png_max_rows=8)
+    report = pipeline.run(source, out_dir=tmp_path, png=True, png_mode=mode, png_max_rows=8, force=True)
     assert len(report["png"]) == 5
 
 
@@ -148,3 +148,16 @@ def test_local_and_transcribed_midi_use_same_native_bytes(tmp_path, monkeypatch)
     audio = pipeline.run("input.wav", work_dir=tmp_path, out_dir=tmp_path / "b", name="demo")
     assert calls == [source.read_bytes()] * 2
     assert Path(local["out"]).read_bytes() == Path(audio["out"]).read_bytes()
+
+
+def test_existing_result_and_requested_png_failure(tmp_path, monkeypatch):
+    source = _midi(tmp_path / "song.mid")
+    target = tmp_path / "song.txt"
+    target.write_bytes(b"keep")
+    argv = [str(source), "-o", str(tmp_path), "--quiet"]
+    assert main(argv) == 1
+    assert target.read_bytes() == b"keep"
+    monkeypatch.setattr(pipeline, "sheet_to_png", lambda *a, **k: None)
+    assert main(argv + ["--force", "--png"]) == 1
+    assert read_sky(target)[0]["notes"]
+    assert main(argv + ["--force"]) == 0

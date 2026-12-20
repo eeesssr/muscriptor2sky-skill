@@ -47,6 +47,7 @@ def build_parser():
                     help="图片用白底（适合打印）")
     ap.add_argument("--png-max-rows", type=int, default=0,
                     help="默认每行 8 格，0 为整首长图；正整数指定每张行数")
+    ap.add_argument("--force", action="store_true", help="允许覆盖已有的同名输出")
     ap.add_argument("--quiet", action="store_true", help="只输出结果路径")
     ap.add_argument("--check", action="store_true",
                     help="检查环境（转谱服务、yt-dlp、ffmpeg、muscriptor2sky）")
@@ -86,7 +87,7 @@ def main(argv=None):
                 else tempfile.TemporaryDirectory(prefix='m2s-skill-'))
         with work as work_dir:
             r = pipeline.run(
-                args.source, work_dir=work_dir,
+                args.source, work_dir=work_dir, force=args.force,
                 out_dir=args.out_dir, name=args.name, author=args.author,
                 transcribed=args.transcribed, pitch_level=args.pitch_level,
                 max_poly=args.max_poly, grid=args.grid, root=args.root,

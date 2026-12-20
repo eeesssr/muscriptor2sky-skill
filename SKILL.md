@@ -2,7 +2,7 @@
 name: muscriptor2sky-skill
 description: 用户明确想把 MIDI、音频、本地视频或视频链接转成光遇 15 键 SkyStudio 琴谱时使用。支持生成 txt、按需预览简谱或导出键位谱与数字谱 PNG。
 metadata:
-  version: "2.0.1"
+  version: "2.0.2"
 ---
 
 # muscriptor2sky-skill
@@ -12,6 +12,7 @@ metadata:
 - 本地 `.mid` 或 `.midi` 直接离线转谱，无需调用外部服务。
 - 音频和视频会被提取为音频并提交给第三方 MuScriptor 服务。使用前说明数据去向，遵循用户的分享权限。只收到链接且意图不明时，先确认用途。
 - 默认使用游戏乐器 C 调，仅在用户指定时调整定调。多人声或伴奏密集时，若用户只想要钢琴部分，可用 `--piano-only`。
+- 已有同名输出时可选择其他文件名或目录。确认需要替换旧结果时使用 `--force`。请求 PNG 后若导出失败，请说明已生成的 TXT 和图片错误。
 - 默认交付一个 UTF-16LE 带 BOM 的 `.txt`。只有用户要求时才添加预览或 PNG。未指定曲名时用原文件名或已知标题。
 
 ## 安装与检查
@@ -21,10 +22,10 @@ metadata:
 有 `bundled/` 时执行以下命令。pip 会选择当前平台的 Rust 扩展，其余依赖按需从包索引安装。
 
 ```bash
-python -m pip install --find-links ./bundled "muscriptor2sky==2.0.1" "muscriptor2sky-skill==2.0.1"
+python -m pip install --find-links ./bundled "muscriptor2sky==2.0.2" "muscriptor2sky-skill==2.0.2"
 ```
 
-只有源码时执行 `python -m pip install .`。核心依赖为 `muscriptor2sky>=2.0.1,<3`。缺少对应平台 wheel 时，需要 Rust 和本地编译器，先在核心仓库运行 `python -m pip install -e .`。安装后运行 `python -m m2s_skill --version` 和 `python -c "import muscriptor2sky as m; print(m.CORE_VERSION)"` 检查版本。
+只有源码时执行 `python -m pip install .`。核心依赖为 `muscriptor2sky>=2.0.2,<3`。缺少对应平台 wheel 时，需要 Rust 和本地编译器，先在核心仓库运行 `python -m pip install -e .`。安装后运行 `python -m m2s_skill --version` 和 `python -c "import muscriptor2sky as m; print(m.CORE_VERSION)"` 检查版本。
 
 本地 MIDI 和转谱服务返回的 MIDI 都调用同一 Rust 内核。加载失败时先修复依赖，避免上传后才发现无法转换。需要诊断在线服务时执行 `python -m m2s_skill --check`。网络检查失败不影响本地 MIDI。
 
