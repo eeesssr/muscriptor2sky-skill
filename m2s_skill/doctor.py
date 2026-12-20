@@ -44,7 +44,7 @@ def check():
     from .pipeline import _require_converter
     try:
         ver = _require_converter()
-        lines.append(_line('muscriptor2sky', True, '版本 ' + ver))
+        lines.append(_line('muscriptor2sky', True, 'Rust 内核 ' + ver))
     except (RuntimeError, ImportError) as exc:
         lines.append(_line('muscriptor2sky', False, str(exc)))
         hard_ok = False

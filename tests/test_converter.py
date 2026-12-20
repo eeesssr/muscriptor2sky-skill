@@ -67,7 +67,7 @@ def test_audio_route_calls_same_converter(tmp_path, monkeypatch):
 def test_incompatible_core_stops_before_download(tmp_path, monkeypatch):
     monkeypatch.setattr(muscriptor2sky, "__version__", "1.7.0")
     monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: pytest.fail("不应下载"))
-    with pytest.raises(RuntimeError, match="1.7.1"):
+    with pytest.raises(RuntimeError, match="2.0.1"):
         pipeline.run("https://example.com/test", out_dir=tmp_path)
 
 
@@ -121,3 +121,30 @@ def test_png_default_vertical_and_optional_pages(tmp_path, mode, width):
         assert picture.height > 2 * width
     report = pipeline.run(source, out_dir=tmp_path, png=True, png_mode=mode, png_max_rows=8)
     assert len(report["png"]) == 5
+
+
+def test_missing_native_core_stops_before_upload(tmp_path, monkeypatch):
+    monkeypatch.delattr(muscriptor2sky, "CORE_VERSION")
+    monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: pytest.fail("不应下载"))
+    with pytest.raises(RuntimeError, match="Rust"):
+        pipeline.run("https://example.com/test", out_dir=tmp_path)
+
+
+def test_local_and_transcribed_midi_use_same_native_bytes(tmp_path, monkeypatch):
+    from muscriptor2sky import _native
+    source = _midi(tmp_path / "local.mid", [60, 61, 64], [0, 480, 960])
+    calls = []
+    native_call = _native.call
+
+    def capture(request, data):
+        if '"convert"' in request:
+            calls.append(data)
+        return native_call(request, data)
+
+    monkeypatch.setattr(_native, "call", capture)
+    monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: "input.wav")
+    monkeypatch.setattr(pipeline.T, "transcribe", lambda *a, **kw: (source.read_bytes(), {}))
+    local = pipeline.run(source, out_dir=tmp_path / "a", name="demo")
+    audio = pipeline.run("input.wav", work_dir=tmp_path, out_dir=tmp_path / "b", name="demo")
+    assert calls == [source.read_bytes()] * 2
+    assert Path(local["out"]).read_bytes() == Path(audio["out"]).read_bytes()

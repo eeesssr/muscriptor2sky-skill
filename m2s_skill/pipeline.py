@@ -7,7 +7,7 @@
 
   1. 取音频    链接 -> yt-dlp（优先纯音频流）-> 按需转码
   2. 转谱      音频 -> muscriptor API -> MIDI
-  3. 转琴谱    MIDI -> muscriptor2sky -> SkyStudio .txt（默认 C 调）
+  3. 转琴谱    MIDI -> m2sky-core (Rust) -> SkyStudio .txt（默认 C 调）
   4. 报告      整理成用户能看懂的一段话
 
 MP3 和 WAV 可以直接上传。其余格式用 ffmpeg 提取音轨，转为单声道 MP3。
@@ -17,7 +17,6 @@ from __future__ import annotations
 import math
 import os
 import re
-import sys
 import tempfile
 import time
 
@@ -25,35 +24,30 @@ from . import fetch as F
 from . import transcribe as T
 
 
-CORE_INSTALL = "python -m pip install https://github.com/eeesssr/muscriptor2sky/archive/refs/tags/v1.7.1.zip"
+CORE_INSTALL = 'python -m pip install -U "muscriptor2sky>=2.0.1,<3"'
 
 
 def _find_muscriptor2sky():
-    """优先使用当前环境，再查找相邻的核心源码目录。"""
+    """Only use the installed binding. A sibling source tree can lack a native module."""
     try:
         import muscriptor2sky  # noqa: F401
         return True
-    except ModuleNotFoundError as exc:
-        if exc.name != "muscriptor2sky":
-            raise
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for folder in ("muscriptor2sky-github", "muscriptor2sky"):
-        cand = os.path.join(os.path.dirname(here), folder)
-        if os.path.isfile(os.path.join(cand, "muscriptor2sky", "__init__.py")):
-            sys.path.insert(0, cand)
-            return True
-    return False
+    except ImportError:
+        return False
 
 
 def _require_converter():
-    """在下载或调用转谱服务前检查版本，避免装有旧核心时静默回退。"""
+    """下载音频或调用转谱服务之前确认 Rust 扩展可用。"""
     if not _find_muscriptor2sky():
-        raise RuntimeError("没有找到 muscriptor2sky。请安装核心 1.7.1 或更高版本。\n" + CORE_INSTALL)
+        raise RuntimeError("无法加载 muscriptor2sky 2.0.1 的 Rust 扩展。请安装对应平台的 wheel。\n" + CORE_INSTALL)
     import muscriptor2sky
     version = getattr(muscriptor2sky, "__version__", "")
-    match = re.match(r"^(\d+)\.(\d+)\.(\d+)", version)
-    if not match or tuple(map(int, match.groups())) < (1, 7, 1):
-        raise RuntimeError("需要 muscriptor2sky>=1.7.1，当前为 %s。\n%s" % (version or "未知", CORE_INSTALL))
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
+    if (not match or not (2, 0, 1) <= tuple(map(int, match.groups())) < (3, 0, 0)
+            or getattr(muscriptor2sky, "CORE_VERSION", None) != version
+            or not callable(getattr(muscriptor2sky, "convert_file", None))):
+        raise RuntimeError("需要 muscriptor2sky>=2.0.1,<3 和匹配的 Rust 内核，当前为 %s。\n%s"
+                           % (version or "未知", CORE_INSTALL))
     return version
 
 
@@ -67,9 +61,7 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
     _require_converter()
 
     import types
-    from muscriptor2sky.core import (
-        read_midi, midi_to_sky, write_sky, preview, skyr_parse,
-    )
+    from muscriptor2sky.core import convert_file, preview, skyr_parse
 
     args = types.SimpleNamespace(
         input=midi_path, out=out_txt,
@@ -86,18 +78,8 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
         transpose=transpose,
         grid=grid,
         max_poly=max_poly,
-        verify=True,
-        ppq=480,
-        note_len=0.25,
-        no_preview=True,
     )
-
-    m = read_midi(midi_path)
-    notes, info = midi_to_sky(m, args)
-    if not notes:
-        raise RuntimeError("转出来没有任何音符（" + str(info.get("error", "")) + "）")
-    write_sky(out_txt, notes, args, info)
-
+    notes, info = convert_file(midi_path, out_txt, args)
     verify = skyr_parse(out_txt)
 
     out = {

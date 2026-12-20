@@ -2,7 +2,7 @@
 name: muscriptor2sky-skill
 description: 用户明确想把 MIDI、音频、本地视频或视频链接转成光遇 15 键 SkyStudio 琴谱时使用。支持生成 txt、按需预览简谱或导出键位谱与数字谱 PNG。
 metadata:
-  version: "1.7.1"
+  version: "2.0.1"
 ---
 
 # muscriptor2sky-skill
@@ -18,15 +18,15 @@ metadata:
 
 在含本文件的仓库根目录、目标 Python 环境中运行。保留完整的 `m2s_skill/` 目录。
 
-解压包中有 `bundled/` 时，用下面的命令安装两个本地包。其余依赖由 pip 处理。
+有 `bundled/` 时执行以下命令。pip 会选择当前平台的 Rust 扩展，其余依赖按需从包索引安装。
 
 ```bash
-python -m pip install ./bundled/muscriptor2sky-1.7.1-py3-none-any.whl ./bundled/muscriptor2sky_skill-1.7.1-py3-none-any.whl
+python -m pip install --find-links ./bundled "muscriptor2sky==2.0.1" "muscriptor2sky-skill==2.0.1"
 ```
 
-只有源码时执行 `python -m pip install .`。安装后运行 `python -m m2s_skill --version` 查看版本。
+只有源码时执行 `python -m pip install .`。核心依赖为 `muscriptor2sky>=2.0.1,<3`。缺少对应平台 wheel 时，需要 Rust 和本地编译器，先在核心仓库运行 `python -m pip install -e .`。安装后运行 `python -m m2s_skill --version` 和 `python -c "import muscriptor2sky as m; print(m.CORE_VERSION)"` 检查版本。
 
-依赖已就绪时直接转换。网络转谱有问题时用 `python -m m2s_skill --check` 检查核心版本、服务、下载工具和 ffmpeg。核心至少需要 `muscriptor2sky>=1.7.1`。网络检查失败不影响本地 MIDI。
+本地 MIDI 和转谱服务返回的 MIDI 都调用同一 Rust 内核。加载失败时先修复依赖，避免上传后才发现无法转换。需要诊断在线服务时执行 `python -m m2s_skill --check`。网络检查失败不影响本地 MIDI。
 
 ## 执行
 
