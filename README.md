@@ -2,7 +2,7 @@
 
 **[v2.0.2](https://pypi.org/project/muscriptor2sky-skill/)** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
 
-[![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white)](https://pypi.org/project/muscriptor2sky-skill/)
+[![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white&style=flat&cacheSeconds=300)](https://pypi.org/project/muscriptor2sky-skill/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/eeesssr/muscriptor2sky-skill/blob/main/LICENSE)
 
 将视频链接、音频或本地 MIDI 转成光遇 15 键 SkyStudio 琴谱。加 `--png` 可以导出键位谱或数字谱，默认每行最多 8 格，每首一张竖向 PNG。
