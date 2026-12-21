@@ -43,6 +43,49 @@ def test_cli_passes_grid_bpm_root_and_preview(tmp_path, capsys):
     assert song["notes"] == [(0, 1, 0), (21, 1, 1), (1000, 1, 2)]
     output = capsys.readouterr().out
     assert "可能不兼容" in output and "简谱预览" in output
+    assert "强制恒速 60 BPM" in output
+
+
+def test_report_and_image_use_midi_tempo_not_grid(tmp_path, monkeypatch):
+    from muscriptor2sky import render
+    source = _midi(tmp_path / "sixteenths.mid", starts=(0, 120, 240, 360))
+    headers = []
+    draw = render._draw_text
+
+    def capture(d, xy, text, *args, **kwargs):
+        headers.append(text)
+        return draw(d, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(render, "_draw_text", capture)
+    result = pipeline.run(source, out_dir=tmp_path, png=True)
+    assert read_sky(result["out"])[0]["bpm"] == 480
+    report = pipeline.format_report(result)
+    assert "MIDI 速度 120 BPM" in report and "谱面 BPM" not in report
+    assert not any("480 BPM" in text or "BPM 480" in text for text in headers)
+    if hasattr(render.RenderOptions, "tempo"):
+        assert any("120 BPM" in text for text in headers)
+
+
+def test_tempo_changes_with_legacy_core(tmp_path, monkeypatch):
+    from muscriptor2sky import core
+    # 两拍 120，随后 80。旧版扩展只返回网格刻度 240。
+    track = bytes.fromhex("00 90 3c 64 01 80 3c 00 83 5f 90 3e 64 01 80 3e 00 "
+                          "83 5f ff 51 03 0b 71 b0 00 90 40 64 01 80 40 00 "
+                          "83 5f 90 41 64 01 80 41 00 00 ff 2f 00")
+    source = tmp_path / "variable.mid"
+    source.write_bytes(b"MThd\0\0\0\x06\0\0\0\x01\x01\xe0MTrk" + len(track).to_bytes(4, "big") + track)
+    convert = core.convert_file
+
+    def legacy(*args):
+        notes, info = convert(*args)
+        info.pop("tempo", None)
+        return notes, info
+
+    monkeypatch.setattr(core, "convert_file", legacy)
+    result = pipeline.run(source, out_dir=tmp_path)
+    assert result["info"]["bpm"] == 240
+    report = pipeline.format_report(result)
+    assert "起始 120 BPM（变速）" in report and "80–120 BPM" in report
 
 
 def test_virtual_pair_budget_and_optional_png(tmp_path):

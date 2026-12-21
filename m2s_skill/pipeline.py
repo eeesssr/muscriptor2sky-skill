@@ -51,6 +51,18 @@ def _require_converter():
     return version
 
 
+def _legacy_tempo(midi_path, bpm):
+    """已发布的 2.0.2 没有速度摘要，复用其 Rust 速度表处理多轨和重复事件。"""
+    if bpm is not None:
+        return dict(initial=bpm, min=bpm, max=bpm, forced=True)
+    from muscriptor2sky.core import TempoMap, read_midi
+    midi = read_midi(midi_path)
+    last = max(n.start for n in midi.notes)
+    speeds = [60000000 / us for tick, _, us in TempoMap(midi.ppq, midi.tempos).segs
+              if tick <= last]
+    return dict(initial=speeds[0], min=min(speeds), max=max(speeds), forced=False)
+
+
 def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
                   pitch_level=0, max_poly=0, grid=0.25, want_preview=False,
                   root=60, transpose='auto', bpm=None, virtual_notes=False, force=False):
@@ -80,6 +92,8 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
         max_poly=max_poly,
     )
     notes, info = convert_file(midi_path, out_txt, args)
+    if 'tempo' not in info:
+        info['tempo'] = _legacy_tempo(midi_path, bpm)
     verify = skyr_parse(out_txt)
 
     out = {
@@ -94,7 +108,7 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
 
 
 def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=0,
-                 scale=2.0, title=None, force=False):
+                 scale=2.0, title=None, force=False, tempo=None):
     """琴谱 txt -> 图片。没装 Pillow 就返回 None，不影响主流程。"""
     if not _find_muscriptor2sky():
         return None
@@ -106,6 +120,11 @@ def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=0,
     songs = read_sky(txt_path)
     opts = RenderOptions(mode=mode, light=light, cols_per_row=8, max_rows=max_rows,
                          scale=scale, title=title)
+    if hasattr(opts, 'tempo'):
+        opts.tempo = tempo
+    else:
+        # 旧版渲染器总会把 TXT 网格写成 BPM，保留谱面并隐藏错误的图头。
+        opts.meta = False
     out_png = out_png or (os.path.splitext(txt_path)[0] + '.png')
     try:
         return save_sheet(songs, opts, out_png, force=force, source=txt_path)
@@ -242,7 +261,8 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
         step("正在导出图片…")
         try:
             written = sheet_to_png(out_txt, mode=png_mode, light=png_light,
-                                   max_rows=png_max_rows, title=name, force=force)
+                                   max_rows=png_max_rows, title=name, force=force,
+                                   tempo=sheet['info']['tempo'])
             if not written:
                 raise RuntimeError("请检查 Pillow 是否安装")
         except (OSError, ValueError, RuntimeError) as exc:
@@ -265,7 +285,19 @@ def format_report(r):
     lines.append('已生成光遇琴谱：' + r['out'])
     lines.append('')
     lines.append('源音符 %d → 输出音符 %d' % (info.get('src', 0), len(r.get('notes') or [])))
-    lines.append('移调 %+d 半音    谱面 BPM %.6g' % (info.get('transpose', 0), info.get('bpm', 0)))
+    lines.append('移调 %+d 半音' % info.get('transpose', 0))
+    tempo = info.get('tempo')
+    if tempo:
+        def speed(value):
+            return ('%.2f' % value).rstrip('0').rstrip('.')
+        initial = speed(tempo['initial'])
+        if tempo['forced']:
+            lines.append('强制恒速 %s BPM' % initial)
+        elif tempo['min'] != tempo['max']:
+            lines.append('起始 %s BPM（变速）    速度范围 %s–%s BPM' %
+                         (initial, speed(tempo['min']), speed(tempo['max'])))
+        else:
+            lines.append('MIDI 速度 %s BPM' % initial)
     lines.append('映射：精确 %d / 八度折叠 %d / 半音吸附 %d / 同键合并 %d / 超复音丢弃 %d' % (
         st.get('exact', 0), st.get('octave', 0), st.get('snapped', 0),
         st.get('merged', 0), st.get('dropped', 0)))
