@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "muscriptor2sky-skill"
-version = "2.0.2"
+version = "2.1.0"
 description = "把视频链接直接变成光遇 15 键琴谱（AI skill，一条命令装齐）"
 readme = "README.md"
 requires-python = ">=3.8"

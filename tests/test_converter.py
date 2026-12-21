@@ -66,6 +66,13 @@ def test_report_and_image_use_midi_tempo_not_grid(tmp_path, monkeypatch):
         assert any("120 BPM" in text for text in headers)
 
 
+def test_tiny_tempo_change_shows_one_rounded_speed(tmp_path):
+    result = pipeline.run(_midi(tmp_path / "test.mid"), out_dir=tmp_path)
+    result["info"]["tempo"] = dict(initial=97.99998, min=97.99982, max=97.99998, forced=False)
+    report = pipeline.format_report(result)
+    assert "MIDI 速度 98 BPM" in report and "速度范围" not in report
+
+
 def test_tempo_changes_with_legacy_core(tmp_path, monkeypatch):
     from muscriptor2sky import core
     # 两拍 120，随后 80。旧版扩展只返回网格刻度 240。

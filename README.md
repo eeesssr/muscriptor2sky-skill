@@ -1,6 +1,6 @@
 # muscriptor2sky-skill
 
-**[v2.0.2](https://pypi.org/project/muscriptor2sky-skill/)** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
+**[v2.1.0](https://github.com/eeesssr/muscriptor2sky-skill/tree/v2.1.0)** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
 
 [![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white&style=flat&cacheSeconds=300)](https://pypi.org/project/muscriptor2sky-skill/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/eeesssr/muscriptor2sky-skill/blob/main/LICENSE)
@@ -11,7 +11,7 @@
 
 > 帮我安装这个skill：https://github.com/eeesssr/muscriptor2sky-skill
 
-本地 MIDI 直接由 Python 绑定调用 Rust 内核离线转换。音频和视频需要把音频提交到第三方 MuScriptor 转谱服务。只需要本地 MIDI 和琴谱互转时，也可以下载 [Windows 桌面版 2.0.2](https://github.com/eeesssr/muscriptor2sky/releases/tag/desktop-v2.0.2)。
+本地 MIDI 直接由 Python 绑定调用 Rust 内核离线转换。音频和视频需要把音频提交到第三方 MuScriptor 转谱服务。只需要本地 MIDI 和琴谱互转时，也可以下载 [Windows 桌面版 2.1.0](https://github.com/eeesssr/muscriptor2sky/releases/tag/desktop-v2.1.0)。
 
 ## 为什么做这个
 
@@ -82,11 +82,11 @@ python -m pip install -U muscriptor2sky-skill
 python -m m2s_skill --version
 ```
 
-要固定当前版本，可用 `python -m pip install "muscriptor2sky-skill==2.0.2" "muscriptor2sky==2.0.2"`。
+要使用 2.1.0，请解压 [GitHub 完整包](https://github.com/eeesssr/muscriptor2sky/releases/download/desktop-v2.1.0/m2sky-2.1.0-all.zip)，进入其中的 `muscriptor2sky-skill/`，按下方本地安装方法操作。
 
 **在支持 Agent Skills 的客户端中安装**
 
-将 [Skill 源码](https://github.com/eeesssr/muscriptor2sky-skill) 放进客户端的 skills 目录，保留 `SKILL.md` 和 `m2s_skill/`。在客户端的 Python 环境中进入该目录。带有 `bundled/` 的发行包可先运行 `python -m pip install --find-links ./bundled "muscriptor2sky==2.0.2" "muscriptor2sky-skill==2.0.2"`。pip 会选择本机对应的 Rust 扩展。只有源码时，先安装同版本的核心 wheel，或在主仓库通过 Rust 构建核心，再执行以下命令。
+将 [Skill 源码](https://github.com/eeesssr/muscriptor2sky-skill) 放进客户端的 skills 目录，保留 `SKILL.md` 和 `m2s_skill/`。在客户端的 Python 环境中进入该目录。带有 `bundled/` 的发行包可先运行 `python -m pip install --find-links ./bundled "muscriptor2sky==2.1.0" "muscriptor2sky-skill==2.1.0"`。pip 会选择本机对应的 Rust 扩展。只有源码时，先安装同版本的核心 wheel，或在主仓库通过 Rust 构建核心，再执行以下命令。
 
 ```bash
 python -m pip install .
@@ -261,6 +261,11 @@ muscriptor 是免费公共服务，会限流。skill 会自动重试两次；
 需要登录的视频（私密、会员）下不了，让用户自己导出音频。
 
 ## 更新日志
+
+### v2.1.0（2026-12-21）
+
+- 报告显示 MIDI 演奏速度、变速范围或指定的恒速，原有 TXT 计时数据保持不变。与 2.1.0 核心搭配时，PNG 标题栏也显示演奏速度。
+- 兼容 2.0.2 核心。旧版绘图模块下隐藏含错误速度的标题栏，仍可在转换报告中查看速度。
 
 ### v2.0.2（2026-12-20）
 

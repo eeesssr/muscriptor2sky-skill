@@ -2,7 +2,7 @@
 name: muscriptor2sky-skill
 description: 用户明确想把 MIDI、音频、本地视频或视频链接转成光遇 15 键 SkyStudio 琴谱时使用。支持生成 txt、按需预览简谱或导出键位谱与数字谱 PNG。
 metadata:
-  version: "2.0.2"
+  version: "2.1.0"
 ---
 
 # muscriptor2sky-skill
@@ -22,7 +22,7 @@ metadata:
 有 `bundled/` 时执行以下命令。pip 会选择当前平台的 Rust 扩展，其余依赖按需从包索引安装。
 
 ```bash
-python -m pip install --find-links ./bundled "muscriptor2sky==2.0.2" "muscriptor2sky-skill==2.0.2"
+python -m pip install --find-links ./bundled "muscriptor2sky==2.1.0" "muscriptor2sky-skill==2.1.0"
 ```
 
 只有源码时执行 `python -m pip install .`。核心依赖为 `muscriptor2sky>=2.0.2,<3`。缺少对应平台 wheel 时，需要 Rust 和本地编译器，先在核心仓库运行 `python -m pip install -e .`。安装后运行 `python -m m2s_skill --version` 和 `python -c "import muscriptor2sky as m; print(m.CORE_VERSION)"` 检查版本。

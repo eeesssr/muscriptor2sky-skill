@@ -39,7 +39,7 @@ def _find_muscriptor2sky():
 def _require_converter():
     """下载音频或调用转谱服务之前确认 Rust 扩展可用。"""
     if not _find_muscriptor2sky():
-        raise RuntimeError("无法加载 muscriptor2sky 2.0.2 的 Rust 扩展。请安装对应平台的 wheel。\n" + CORE_INSTALL)
+        raise RuntimeError("无法加载 muscriptor2sky 的 Rust 扩展。请安装对应平台的 wheel。\n" + CORE_INSTALL)
     import muscriptor2sky
     version = getattr(muscriptor2sky, "__version__", "")
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
@@ -57,7 +57,7 @@ def _legacy_tempo(midi_path, bpm):
         return dict(initial=bpm, min=bpm, max=bpm, forced=True)
     from muscriptor2sky.core import TempoMap, read_midi
     midi = read_midi(midi_path)
-    last = max(n.start for n in midi.notes)
+    last = max(n.start for n in midi.notes if n.dur >= 1)
     speeds = [60000000 / us for tick, _, us in TempoMap(midi.ppq, midi.tempos).segs
               if tick <= last]
     return dict(initial=speeds[0], min=min(speeds), max=max(speeds), forced=False)
@@ -293,7 +293,7 @@ def format_report(r):
         initial = speed(tempo['initial'])
         if tempo['forced']:
             lines.append('强制恒速 %s BPM' % initial)
-        elif tempo['min'] != tempo['max']:
+        elif speed(tempo['min']) != speed(tempo['max']):
             lines.append('起始 %s BPM（变速）    速度范围 %s–%s BPM' %
                          (initial, speed(tempo['min']), speed(tempo['max'])))
         else:
