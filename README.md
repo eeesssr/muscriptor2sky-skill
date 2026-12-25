@@ -1,6 +1,6 @@
 # muscriptor2sky-skill
 
-**[v2.1.0](https://github.com/eeesssr/muscriptor2sky-skill/tree/v2.1.0)** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
+**v2.2.0** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
 
 [![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white&style=flat&cacheSeconds=300)](https://pypi.org/project/muscriptor2sky-skill/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/eeesssr/muscriptor2sky-skill/blob/main/LICENSE)
@@ -11,7 +11,19 @@
 
 > 帮我安装这个skill：https://github.com/eeesssr/muscriptor2sky-skill
 
-本地 MIDI 直接由 Python 绑定调用 Rust 内核离线转换。音频和视频需要把音频提交到第三方 MuScriptor 转谱服务。只需要本地 MIDI 和琴谱互转时，也可以下载 [Windows 桌面版 2.1.0](https://github.com/eeesssr/muscriptor2sky/releases/tag/desktop-v2.1.0)。
+本地 MIDI 直接由 Python 绑定调用 Rust 内核离线转换。音频和视频需要把音频提交到第三方 MuScriptor 转谱服务。只需要本地 MIDI 和琴谱互转时，也可以下载 [Windows 桌面版](https://github.com/eeesssr/muscriptor2sky/releases/latest)。
+
+## 旋律与和弦
+
+Skill 2.2.0 使用 2.2 及以上的 2.x 转换核心。本地 MIDI 和转谱服务返回的 MIDI 走同一套识别规则，无需增加参数。
+
+- 建议在制作 MIDI 时将两条轨命名为「旋律」和「和弦」，或 `Melody` 和 `Chords`。识别成功后，旋律写入 `1Key`，和弦写入 `2Key`，报告列出各自的音符数。
+- 轨名不足时，仅在两条演奏轨分别呈现清晰的单音和重复和弦模式时分层。单轨和分工不明的 MIDI 保持原有输出。音视频能否分层取决于服务生成的 MIDI。
+- 加 `--preview` 查看分声部简谱，加 `--png --png-mode numbers` 导出上方旋律、下方和弦的数字谱。键位谱仍在一格中显示同时按下的键。
+
+```bash
+python -m m2s_skill song.mid --preview --png --png-mode numbers
+```
 
 ## 为什么做这个
 
@@ -45,7 +57,7 @@ MIDI
 键位谱 PNG（--png）
 ```
 
-MIDI 转换由 `muscriptor2sky>=2.0.2,<3` 提供，包含 tempo 变化处理、同音高重叠音符配对，以及面向 15 键的旋律与和声优化。
+MIDI 转换由 `muscriptor2sky>=2.2.0,<3` 提供，包含 tempo 变化处理、同音高重叠音符配对，以及面向 15 键的旋律与和声优化。
 
 ### 关键决定：内置命令行版，不去操作网页
 
@@ -75,18 +87,18 @@ POST /transcribe   multipart/form-data  (file, 可选 instruments)
 
 **从 [PyPI](https://pypi.org/project/muscriptor2sky-skill/) 安装或升级命令行工具**
 
-在 Python 虚拟环境里运行以下命令。pip 会自动安装转换核心 `muscriptor2sky>=2.0.2,<3` 和其他依赖。
+在 Python 虚拟环境里运行以下命令可安装 PyPI 上已发布的版本。用版本命令核对是否为 2.2.0。
 
 ```bash
 python -m pip install -U muscriptor2sky-skill
 python -m m2s_skill --version
 ```
 
-要使用 2.1.0，请解压 [GitHub 完整包](https://github.com/eeesssr/muscriptor2sky/releases/download/desktop-v2.1.0/m2sky-2.1.0-all.zip)，进入其中的 `muscriptor2sky-skill/`，按下方本地安装方法操作。
+使用 2.2.0 完整包时，解压 `m2sky-2.2.0-all.zip`，进入其中的 `muscriptor2sky-skill/`，按下方本地安装方法操作。
 
 **在支持 Agent Skills 的客户端中安装**
 
-将 [Skill 源码](https://github.com/eeesssr/muscriptor2sky-skill) 放进客户端的 skills 目录，保留 `SKILL.md` 和 `m2s_skill/`。在客户端的 Python 环境中进入该目录。带有 `bundled/` 的发行包可先运行 `python -m pip install --find-links ./bundled "muscriptor2sky==2.1.0" "muscriptor2sky-skill==2.1.0"`。pip 会选择本机对应的 Rust 扩展。只有源码时，先安装同版本的核心 wheel，或在主仓库通过 Rust 构建核心，再执行以下命令。
+将 [Skill 源码](https://github.com/eeesssr/muscriptor2sky-skill) 放进客户端的 skills 目录，保留 `SKILL.md` 和 `m2s_skill/`。在客户端的 Python 环境中进入该目录。带有 `bundled/` 的发行包可先运行 `python -m pip install --find-links ./bundled "muscriptor2sky==2.2.0" "muscriptor2sky-skill==2.2.0"`。pip 会选择本机对应的 Rust 扩展。只有源码时，先安装同版本的核心 wheel，或在主仓库通过 Rust 构建核心，再执行以下命令。
 
 ```bash
 python -m pip install .
@@ -243,7 +255,7 @@ B站:      0.00s [4 3' 6']   0.29s [1' 4']   0.49s [3' 4']   0.69s [1' 1'']
 
 以上数据来自核心仓库的 [Flower Dance 示例](https://github.com/eeesssr/muscriptor2sky/tree/main/examples/flower-dance)。变速曲显示起始 BPM 和速度范围。使用 `--bpm` 时显示指定的恒速。TXT 中的 `bpm` 用于计时，例如 2400 表示每格 25 ms，原曲的一拍可以占多个格。旋律可弹性表示移调后不需要半音吸附的旋律音占比，主旋律保留率统计实际写出的旋律音。
 
-支持速度摘要的新版核心会在 PNG 图头标出演奏速度。若仍使用 PyPI 的 2.0.2 旧版绘图模块，Skill 会隐藏含错误速度的标题栏，演奏速度仍可在报告里查看。
+PNG 图头与报告显示 MIDI 演奏速度，TXT 的 `bpm` 仅用于时间网格。
 
 ## 常见问题
 
@@ -261,6 +273,11 @@ muscriptor 是免费公共服务，会限流。skill 会自动重试两次；
 需要登录的视频（私密、会员）下不了，让用户自己导出音频。
 
 ## 更新日志
+
+### v2.2.0（2026-12-25）
+
+- 转换核心最低版本提升至 2.2.0。转换前检查版本，避免旧内核将双轨 MIDI 合并为单层。
+- 自动保留旋律轨与和弦轨，报告和简谱预览分别显示两个声部，数字谱分行对齐。
 
 ### v2.1.0（2026-12-21）
 

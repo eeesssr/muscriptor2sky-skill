@@ -24,7 +24,7 @@ from . import fetch as F
 from . import transcribe as T
 
 
-CORE_INSTALL = 'python -m pip install -U "muscriptor2sky>=2.0.2,<3"'
+CORE_INSTALL = 'python -m pip install -U "muscriptor2sky>=2.2.0,<3"'
 
 
 def _find_muscriptor2sky():
@@ -43,24 +43,12 @@ def _require_converter():
     import muscriptor2sky
     version = getattr(muscriptor2sky, "__version__", "")
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
-    if (not match or not (2, 0, 2) <= tuple(map(int, match.groups())) < (3, 0, 0)
+    if (not match or not (2, 2, 0) <= tuple(map(int, match.groups())) < (3, 0, 0)
             or getattr(muscriptor2sky, "CORE_VERSION", None) != version
             or not callable(getattr(muscriptor2sky, "convert_file", None))):
-        raise RuntimeError("需要 muscriptor2sky>=2.0.2,<3 和匹配的 Rust 内核，当前为 %s。\n%s"
+        raise RuntimeError("需要 muscriptor2sky>=2.2.0,<3 和匹配的 Rust 内核，当前为 %s。\n%s"
                            % (version or "未知", CORE_INSTALL))
     return version
-
-
-def _legacy_tempo(midi_path, bpm):
-    """已发布的 2.0.2 没有速度摘要，复用其 Rust 速度表处理多轨和重复事件。"""
-    if bpm is not None:
-        return dict(initial=bpm, min=bpm, max=bpm, forced=True)
-    from muscriptor2sky.core import TempoMap, read_midi
-    midi = read_midi(midi_path)
-    last = max(n.start for n in midi.notes if n.dur >= 1)
-    speeds = [60000000 / us for tick, _, us in TempoMap(midi.ppq, midi.tempos).segs
-              if tick <= last]
-    return dict(initial=speeds[0], min=min(speeds), max=max(speeds), forced=False)
 
 
 def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
@@ -92,8 +80,6 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
         max_poly=max_poly,
     )
     notes, info = convert_file(midi_path, out_txt, args)
-    if 'tempo' not in info:
-        info['tempo'] = _legacy_tempo(midi_path, bpm)
     verify = skyr_parse(out_txt)
 
     out = {
@@ -119,12 +105,7 @@ def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=0,
 
     songs = read_sky(txt_path)
     opts = RenderOptions(mode=mode, light=light, cols_per_row=8, max_rows=max_rows,
-                         scale=scale, title=title)
-    if hasattr(opts, 'tempo'):
-        opts.tempo = tempo
-    else:
-        # 旧版渲染器总会把 TXT 网格写成 BPM，保留谱面并隐藏错误的图头。
-        opts.meta = False
+                         scale=scale, title=title, tempo=tempo)
     out_png = out_png or (os.path.splitext(txt_path)[0] + '.png')
     try:
         return save_sheet(songs, opts, out_png, force=force, source=txt_path)
@@ -284,7 +265,11 @@ def format_report(r):
 
     lines.append('已生成光遇琴谱：' + r['out'])
     lines.append('')
-    lines.append('源音符 %d → 输出音符 %d' % (info.get('src', 0), len(r.get('notes') or [])))
+    notes = r.get('notes') or []
+    lines.append('源音符 %d → 输出音符 %d' % (info.get('src', 0), len(notes)))
+    chords = sum(getattr(n, 'layer', 1) == 2 for n in notes)
+    if chords:
+        lines.append('旋律 %d 音（1Key）    和弦 %d 音（2Key）' % (len(notes) - chords, chords))
     lines.append('移调 %+d 半音' % info.get('transpose', 0))
     tempo = info.get('tempo')
     if tempo:

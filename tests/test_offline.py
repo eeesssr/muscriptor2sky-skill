@@ -226,7 +226,7 @@ def test_midi_to_sheet_requires_muscriptor2sky(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError) as ei:
         pipeline.midi_to_sheet(str(tmp_path / 'a.mid'), str(tmp_path / 'a.txt'))
     assert "pip install" in str(ei.value)
-    assert "muscriptor2sky>=2.0.2,<3" in str(ei.value)
+    assert "muscriptor2sky>=2.2.0,<3" in str(ei.value)
 
 
 def test_run_rejects_empty_source():

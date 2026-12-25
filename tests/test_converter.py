@@ -73,26 +73,37 @@ def test_tiny_tempo_change_shows_one_rounded_speed(tmp_path):
     assert "MIDI 速度 98 BPM" in report and "速度范围" not in report
 
 
-def test_tempo_changes_with_legacy_core(tmp_path, monkeypatch):
-    from muscriptor2sky import core
-    # 两拍 120，随后 80。旧版扩展只返回网格刻度 240。
+def test_tempo_changes(tmp_path):
+    # 两拍 120，随后 80。TXT 时间网格为 240。
     track = bytes.fromhex("00 90 3c 64 01 80 3c 00 83 5f 90 3e 64 01 80 3e 00 "
                           "83 5f ff 51 03 0b 71 b0 00 90 40 64 01 80 40 00 "
                           "83 5f 90 41 64 01 80 41 00 00 ff 2f 00")
     source = tmp_path / "variable.mid"
     source.write_bytes(b"MThd\0\0\0\x06\0\0\0\x01\x01\xe0MTrk" + len(track).to_bytes(4, "big") + track)
-    convert = core.convert_file
-
-    def legacy(*args):
-        notes, info = convert(*args)
-        info.pop("tempo", None)
-        return notes, info
-
-    monkeypatch.setattr(core, "convert_file", legacy)
     result = pipeline.run(source, out_dir=tmp_path)
     assert result["info"]["bpm"] == 240
     report = pipeline.format_report(result)
     assert "起始 120 BPM（变速）" in report and "80–120 BPM" in report
+
+
+def test_dual_tracks_local_and_transcribed(tmp_path, monkeypatch):
+    # Lower melody and higher accompaniment on the same MIDI channel.
+    data = bytearray(b"MThd\0\0\0\x06\0\1\0\2\1\xe0")
+    for name, pitch in [(b"Chords", 67), (b"Melody", 60)]:
+        track = b"\0\xff\x03\x06" + name + bytes([0, 144, pitch, 90, 120, 128, pitch, 0, 0, 255, 47, 0])
+        data.extend(b"MTrk" + len(track).to_bytes(4, "big") + track)
+    source = tmp_path / "parts.mid"
+    source.write_bytes(data)
+    monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: "test.wav")
+    monkeypatch.setattr(pipeline.T, "transcribe", lambda *a, **kw: (bytes(data), {}))
+    for i, src in enumerate([source, "test.wav"]):
+        r = pipeline.run(src, out_dir=tmp_path / str(i), work_dir=tmp_path, preview=True,
+                         png=True, png_mode="numbers")
+        assert read_sky(r["out"])[0]["notes"] == [(0, 1, 0), (0, 2, 4)]
+        assert "旋律 1 音（1Key）" in pipeline.format_report(r)
+        assert "和弦 1 音（2Key）" in pipeline.format_report(r)
+        assert "旋律 1  和弦 5" in r["preview"]
+        assert Path(r["png"][0]).is_file()
 
 
 def test_virtual_pair_budget_and_optional_png(tmp_path):
@@ -115,9 +126,10 @@ def test_audio_route_calls_same_converter(tmp_path, monkeypatch):
 
 
 def test_incompatible_core_stops_before_download(tmp_path, monkeypatch):
-    monkeypatch.setattr(muscriptor2sky, "__version__", "1.7.0")
+    monkeypatch.setattr(muscriptor2sky, "__version__", "2.1.0")
+    monkeypatch.setattr(muscriptor2sky, "CORE_VERSION", "2.1.0")
     monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: pytest.fail("不应下载"))
-    with pytest.raises(RuntimeError, match="2.0.2"):
+    with pytest.raises(RuntimeError, match="2.2.0"):
         pipeline.run("https://example.com/test", out_dir=tmp_path)
 
 
