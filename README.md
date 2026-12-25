@@ -1,8 +1,8 @@
 # muscriptor2sky-skill
 
-**v2.2.0** · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
+**[v2.2.0](https://github.com/eeesssr/muscriptor2sky-skill/tree/v2.2.0)** · [下载 Skill 包](https://github.com/eeesssr/muscriptor2sky/releases/download/desktop-v2.2.0/muscriptor2sky-skill-2.2.0.zip) · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
 
-[![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white&style=flat&cacheSeconds=300)](https://pypi.org/project/muscriptor2sky-skill/)
+[![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white&style=flat&cacheSeconds=300&release=220)](https://pypi.org/project/muscriptor2sky-skill/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/eeesssr/muscriptor2sky-skill/blob/main/LICENSE)
 
 将视频链接、音频或本地 MIDI 转成光遇 15 键 SkyStudio 琴谱。加 `--png` 可以导出键位谱或数字谱，默认每行最多 8 格，每首一张竖向 PNG。
@@ -11,7 +11,7 @@
 
 > 帮我安装这个skill：https://github.com/eeesssr/muscriptor2sky-skill
 
-本地 MIDI 直接由 Python 绑定调用 Rust 内核离线转换。音频和视频需要把音频提交到第三方 MuScriptor 转谱服务。只需要本地 MIDI 和琴谱互转时，也可以下载 [Windows 桌面版](https://github.com/eeesssr/muscriptor2sky/releases/latest)。
+本地 MIDI 直接由 Python 绑定调用 Rust 内核离线转换。音频和视频需要把音频提交到第三方 MuScriptor 转谱服务。只需要本地 MIDI 和琴谱互转时，也可以下载 [Windows 桌面版](https://github.com/eeesssr/muscriptor2sky/releases/tag/desktop-v2.2.0)。
 
 ## 旋律与和弦
 
@@ -94,7 +94,7 @@ python -m pip install -U muscriptor2sky-skill
 python -m m2s_skill --version
 ```
 
-使用 2.2.0 完整包时，解压 `m2sky-2.2.0-all.zip`，进入其中的 `muscriptor2sky-skill/`，按下方本地安装方法操作。
+使用 2.2.0 完整包时，解压 [m2sky-2.2.0-all.zip](https://github.com/eeesssr/muscriptor2sky/releases/download/desktop-v2.2.0/m2sky-2.2.0-all.zip)，进入其中的 `muscriptor2sky-skill/`，按下方本地安装方法操作。
 
 **在支持 Agent Skills 的客户端中安装**
 
