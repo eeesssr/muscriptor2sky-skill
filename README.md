@@ -1,17 +1,17 @@
 # muscriptor2sky-skill
 
-**[v2.2.0](https://github.com/eeesssr/muscriptor2sky-skill/tree/v2.2.0)** · [下载 Skill 包](https://github.com/eeesssr/muscriptor2sky/releases/download/desktop-v2.2.0/muscriptor2sky-skill-2.2.0.zip) · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
+**[v2.2.1](https://github.com/eeesssr/muscriptor2sky-skill/tree/v2.2.1)** · [下载 Skill 包](https://github.com/eeesssr/muscriptor2sky/releases/download/desktop-v2.2.1/muscriptor2sky-skill-2.2.1.zip) · [更新日志](#更新日志) · [转换核心](https://github.com/eeesssr/muscriptor2sky) · [网页版](https://eeesssr.github.io/muscriptor2sky/)
 
-[![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white&style=flat&cacheSeconds=300&release=220)](https://pypi.org/project/muscriptor2sky-skill/)
+[![PyPI](https://img.shields.io/pypi/v/muscriptor2sky-skill?label=PyPI&logo=pypi&logoColor=white&style=flat&cacheSeconds=300&release=221)](https://pypi.org/project/muscriptor2sky-skill/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/eeesssr/muscriptor2sky-skill/blob/main/LICENSE)
 
-将视频链接、音频或本地 MIDI 转成光遇 15 键 SkyStudio 琴谱。加 `--png` 可以导出键位谱或数字谱，默认每行最多 8 格，每首一张竖向 PNG。
+将视频链接、音频或本地 MIDI 转成光遇 15 键 SkyStudio 琴谱。使用 `--png --png-mode both` 可同时导出格子谱和简谱。默认每行最多 8 格，每种谱各生成一张竖向 PNG。
 
 **安装到支持 Agent Skills 的客户端**
 
 > 帮我安装这个skill：https://github.com/eeesssr/muscriptor2sky-skill
 
-本地 MIDI 直接由 Python 绑定调用 Rust 内核离线转换。音频和视频需要把音频提交到第三方 MuScriptor 转谱服务。只需要本地 MIDI 和琴谱互转时，也可以下载 [Windows 桌面版](https://github.com/eeesssr/muscriptor2sky/releases/tag/desktop-v2.2.0)。
+本地 MIDI 直接由 Python 绑定调用 Rust 内核离线转换。音频和视频需要把音频提交到第三方 MuScriptor 转谱服务。只需要本地 MIDI 和琴谱互转时，也可以下载 [Windows 桌面版](https://github.com/eeesssr/muscriptor2sky/releases/tag/desktop-v2.2.1)。
 
 ## 旋律与和弦
 
@@ -94,11 +94,9 @@ python -m pip install -U muscriptor2sky-skill
 python -m m2s_skill --version
 ```
 
-使用 2.2.1 完整包时，解压 `m2sky-2.2.1-all.zip`，进入其中的 `muscriptor2sky-skill/`，按下方本地安装方法操作。
-
 **在支持 Agent Skills 的客户端中安装**
 
-将 [Skill 源码](https://github.com/eeesssr/muscriptor2sky-skill) 放进客户端的 skills 目录，保留 `SKILL.md` 和 `m2s_skill/`。在客户端的 Python 环境中进入该目录。带有 `bundled/` 的发行包可先运行 `python -m pip install --find-links ./bundled "muscriptor2sky==2.2.1" "muscriptor2sky-skill==2.2.1"`。pip 会选择本机对应的 Rust 扩展。只有源码时，先安装同版本的核心 wheel，或在主仓库通过 Rust 构建核心，再执行以下命令。
+[下载 Skill 包](https://github.com/eeesssr/muscriptor2sky/releases/download/desktop-v2.2.1/muscriptor2sky-skill-2.2.1.zip)，解压后将 `muscriptor2sky-skill/` 整个目录放进客户端的 skills 目录。在客户端的 Python 环境中进入该目录。带有 `bundled/` 的发行包可先运行 `python -m pip install --find-links ./bundled "muscriptor2sky==2.2.1" "muscriptor2sky-skill==2.2.1"`。pip 会选择本机对应的 Rust 扩展。只有源码时，先安装同版本的核心 wheel，或在主仓库通过 Rust 构建核心，再执行以下命令。
 
 ```bash
 python -m pip install .
@@ -276,7 +274,7 @@ muscriptor 是免费公共服务，会限流。skill 会自动重试两次；
 
 ## 更新日志
 
-### v2.2.1
+### v2.2.1（2026-12-28）
 
 - 支持 `--png-mode both` 同时导出两种谱。生成的 PNG 带 `_格子谱` 或 `_简谱` 后缀。
 
