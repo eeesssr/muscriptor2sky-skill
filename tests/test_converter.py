@@ -126,10 +126,10 @@ def test_audio_route_calls_same_converter(tmp_path, monkeypatch):
 
 
 def test_incompatible_core_stops_before_download(tmp_path, monkeypatch):
-    monkeypatch.setattr(muscriptor2sky, "__version__", "2.1.0")
-    monkeypatch.setattr(muscriptor2sky, "CORE_VERSION", "2.1.0")
+    monkeypatch.setattr(muscriptor2sky, "__version__", "2.2.0")
+    monkeypatch.setattr(muscriptor2sky, "CORE_VERSION", "2.2.0")
     monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: pytest.fail("不应下载"))
-    with pytest.raises(RuntimeError, match="2.2.0"):
+    with pytest.raises(RuntimeError, match="2.2.1"):
         pipeline.run("https://example.com/test", out_dir=tmp_path)
 
 
@@ -176,13 +176,22 @@ def test_png_default_vertical_and_optional_pages(tmp_path, mode, width):
     from PIL import Image
     source = _midi(tmp_path / "many.mid", [60]*257, [i*480 for i in range(257)])
     assert main([str(source), "-o", str(tmp_path), "--png", "--png-mode", mode]) == 0
-    assert list(tmp_path.glob("*.png")) == [tmp_path / "many.png"]
-    with Image.open(tmp_path / "many.png") as picture:
+    filename = "many_格子谱.png" if mode == "keys" else "many_简谱.png"
+    assert list(tmp_path.glob("*.png")) == [tmp_path / filename]
+    with Image.open(tmp_path / filename) as picture:
         picture.load()
         assert picture.width == width
         assert picture.height > 2 * width
     report = pipeline.run(source, out_dir=tmp_path, png=True, png_mode=mode, png_max_rows=8, force=True)
     assert len(report["png"]) == 5
+
+
+def test_export_both_formats(tmp_path, capsys):
+    source = _midi(tmp_path / "夜.练习.mid")
+    assert main([str(source), "-o", str(tmp_path), "--png", "--png-mode", "both", "--quiet"]) == 0
+    files = [Path(line) for line in capsys.readouterr().out.splitlines()]
+    assert [p.name for p in files] == ["夜.练习.txt", "夜.练习_格子谱.png", "夜.练习_简谱.png"]
+    assert all(p.is_file() for p in files)
 
 
 def test_missing_native_core_stops_before_upload(tmp_path, monkeypatch):

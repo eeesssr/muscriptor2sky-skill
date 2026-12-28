@@ -2,7 +2,7 @@
 name: muscriptor2sky-skill
 description: 用户明确想把 MIDI、音频、本地视频或视频链接转成光遇 15 键 SkyStudio 琴谱时使用。支持生成 txt、按需预览简谱或导出键位谱与数字谱 PNG。
 metadata:
-  version: "2.2.0"
+  version: "2.2.1"
 ---
 
 # muscriptor2sky-skill
@@ -23,10 +23,10 @@ metadata:
 有 `bundled/` 时执行以下命令。pip 会选择当前平台的 Rust 扩展，其余依赖按需从包索引安装。
 
 ```bash
-python -m pip install --find-links ./bundled "muscriptor2sky==2.2.0" "muscriptor2sky-skill==2.2.0"
+python -m pip install --find-links ./bundled "muscriptor2sky==2.2.1" "muscriptor2sky-skill==2.2.1"
 ```
 
-只有源码时执行 `python -m pip install .`。核心依赖为 `muscriptor2sky>=2.2.0,<3`。缺少对应平台 wheel 时，需要 Rust 和本地编译器，先在核心仓库运行 `python -m pip install -e .`。安装后运行 `python -m m2s_skill --version` 和 `python -c "import muscriptor2sky as m; print(m.CORE_VERSION)"` 检查版本。
+只有源码时执行 `python -m pip install .`。核心依赖为 `muscriptor2sky>=2.2.1,<3`。缺少对应平台 wheel 时，需要 Rust 和本地编译器，先在核心仓库运行 `python -m pip install -e .`。安装后运行 `python -m m2s_skill --version` 和 `python -c "import muscriptor2sky as m; print(m.CORE_VERSION)"` 检查版本。
 
 本地 MIDI 和转谱服务返回的 MIDI 都调用同一 Rust 内核。加载失败时先修复依赖，避免上传后才发现无法转换。需要诊断在线服务时执行 `python -m m2s_skill --check`。网络检查失败不影响本地 MIDI。
 
@@ -47,7 +47,7 @@ python -m m2s_skill "<链接或文件路径>" -o "<输出目录>" -n "曲名"
 | 指定游戏乐器定调 | `--pitch-level 0` 到 `11`，默认 0，仅写入元数据 |
 | 实验性虚音 | `--virtual-notes`，名额不足时跳过整组 |
 | 预览简谱 | `--preview` |
-| 分享或打印 | `--png` 生成键位谱，`--png --png-mode numbers` 生成数字谱。白底加 `--png-light`，每行最多 8 格，每首默认一张竖向长图。仅在明确要求分页时添加 `--png-max-rows 8` |
+| 分享或打印 | `--png` 生成 `曲名_格子谱.png`，`--png --png-mode numbers` 生成 `曲名_简谱.png`，`--png --png-mode both` 同时生成两种图片。白底加 `--png-light`，每行最多 8 格，每首默认一张竖向长图。仅在明确要求分页时添加 `--png-max-rows 8` |
 | 仅输出文件路径 | `--quiet` |
 
 ## 交付与排错

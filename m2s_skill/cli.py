@@ -40,9 +40,9 @@ def build_parser():
     ap.add_argument("--preview", action="store_true",
                     help="额外打印简谱预览（默认不打印，只在用户要看时才用）")
     ap.add_argument("--png", action="store_true",
-                    help="额外导出键位谱图片（默认不导出，需 Pillow）")
-    ap.add_argument("--png-mode", choices=("keys", "numbers"), default="keys",
-                    help="图片版式：keys=键位谱（默认）| numbers=数字谱")
+                    help="额外导出图片（默认不导出，需 Pillow）")
+    ap.add_argument("--png-mode", choices=("keys", "numbers", "both"), default="keys",
+                    help="keys=格子谱（默认）| numbers=简谱 | both=格子谱+简谱")
     ap.add_argument("--png-light", action="store_true",
                     help="图片用白底（适合打印）")
     ap.add_argument("--png-max-rows", type=int, default=0,

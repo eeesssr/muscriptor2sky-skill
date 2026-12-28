@@ -24,7 +24,7 @@ from . import fetch as F
 from . import transcribe as T
 
 
-CORE_INSTALL = 'python -m pip install -U "muscriptor2sky>=2.2.0,<3"'
+CORE_INSTALL = 'python -m pip install -U "muscriptor2sky>=2.2.1,<3"'
 
 
 def _find_muscriptor2sky():
@@ -43,10 +43,10 @@ def _require_converter():
     import muscriptor2sky
     version = getattr(muscriptor2sky, "__version__", "")
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
-    if (not match or not (2, 2, 0) <= tuple(map(int, match.groups())) < (3, 0, 0)
+    if (not match or not (2, 2, 1) <= tuple(map(int, match.groups())) < (3, 0, 0)
             or getattr(muscriptor2sky, "CORE_VERSION", None) != version
             or not callable(getattr(muscriptor2sky, "convert_file", None))):
-        raise RuntimeError("需要 muscriptor2sky>=2.2.0,<3 和匹配的 Rust 内核，当前为 %s。\n%s"
+        raise RuntimeError("需要 muscriptor2sky>=2.2.1,<3 和匹配的 Rust 内核，当前为 %s。\n%s"
                            % (version or "未知", CORE_INSTALL))
     return version
 
@@ -106,7 +106,6 @@ def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=0,
     songs = read_sky(txt_path)
     opts = RenderOptions(mode=mode, light=light, cols_per_row=8, max_rows=max_rows,
                          scale=scale, title=title, tempo=tempo)
-    out_png = out_png or (os.path.splitext(txt_path)[0] + '.png')
     try:
         return save_sheet(songs, opts, out_png, force=force, source=txt_path)
     except RuntimeError:
@@ -140,8 +139,8 @@ def _check_options(root, transpose, bpm, pitch_level, grid, max_poly, png, png_m
         raise ValueError('--grid 须为非负数')
     if not isinstance(max_poly, int) or max_poly < 0:
         raise ValueError('--max-poly 须为非负整数')
-    if png and png_mode not in ('keys', 'numbers'):
-        raise ValueError('--png-mode 仅支持 keys 或 numbers')
+    if png and png_mode not in ('keys', 'numbers', 'both'):
+        raise ValueError('--png-mode 仅支持 keys、numbers 或 both')
     if png and (not isinstance(png_max_rows, int) or png_max_rows < 0):
         raise ValueError('--png-max-rows 须为非负整数')
 

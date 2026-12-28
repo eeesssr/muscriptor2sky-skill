@@ -15,7 +15,7 @@
 
 ## 旋律与和弦
 
-Skill 2.2.0 使用 2.2 及以上的 2.x 转换核心。本地 MIDI 和转谱服务返回的 MIDI 走同一套识别规则，无需增加参数。
+Skill 2.2.1 使用 2.2.1 及以上的 2.x 转换核心。本地 MIDI 和转谱服务返回的 MIDI 走同一套识别规则，无需增加参数。
 
 - 建议在制作 MIDI 时将两条轨命名为「旋律」和「和弦」，或 `Melody` 和 `Chords`。识别成功后，旋律写入 `1Key`，和弦写入 `2Key`，报告列出各自的音符数。
 - 轨名不足时，仅在两条演奏轨分别呈现清晰的单音和重复和弦模式时分层。单轨和分工不明的 MIDI 保持原有输出。音视频能否分层取决于服务生成的 MIDI。
@@ -57,7 +57,7 @@ MIDI
 键位谱 PNG（--png）
 ```
 
-MIDI 转换由 `muscriptor2sky>=2.2.0,<3` 提供，包含 tempo 变化处理、同音高重叠音符配对，以及面向 15 键的旋律与和声优化。
+MIDI 转换由 `muscriptor2sky>=2.2.1,<3` 提供，包含 tempo 变化处理、同音高重叠音符配对，以及面向 15 键的旋律与和声优化。
 
 ### 关键决定：内置命令行版，不去操作网页
 
@@ -87,18 +87,18 @@ POST /transcribe   multipart/form-data  (file, 可选 instruments)
 
 **从 [PyPI](https://pypi.org/project/muscriptor2sky-skill/) 安装或升级命令行工具**
 
-在 Python 虚拟环境里运行以下命令可安装 PyPI 上已发布的版本。用版本命令核对是否为 2.2.0。
+在 Python 虚拟环境里运行以下命令可安装 PyPI 上已发布的版本。双图功能需要 2.2.1 或更新版本。
 
 ```bash
 python -m pip install -U muscriptor2sky-skill
 python -m m2s_skill --version
 ```
 
-使用 2.2.0 完整包时，解压 [m2sky-2.2.0-all.zip](https://github.com/eeesssr/muscriptor2sky/releases/download/desktop-v2.2.0/m2sky-2.2.0-all.zip)，进入其中的 `muscriptor2sky-skill/`，按下方本地安装方法操作。
+使用 2.2.1 完整包时，解压 `m2sky-2.2.1-all.zip`，进入其中的 `muscriptor2sky-skill/`，按下方本地安装方法操作。
 
 **在支持 Agent Skills 的客户端中安装**
 
-将 [Skill 源码](https://github.com/eeesssr/muscriptor2sky-skill) 放进客户端的 skills 目录，保留 `SKILL.md` 和 `m2s_skill/`。在客户端的 Python 环境中进入该目录。带有 `bundled/` 的发行包可先运行 `python -m pip install --find-links ./bundled "muscriptor2sky==2.2.0" "muscriptor2sky-skill==2.2.0"`。pip 会选择本机对应的 Rust 扩展。只有源码时，先安装同版本的核心 wheel，或在主仓库通过 Rust 构建核心，再执行以下命令。
+将 [Skill 源码](https://github.com/eeesssr/muscriptor2sky-skill) 放进客户端的 skills 目录，保留 `SKILL.md` 和 `m2s_skill/`。在客户端的 Python 环境中进入该目录。带有 `bundled/` 的发行包可先运行 `python -m pip install --find-links ./bundled "muscriptor2sky==2.2.1" "muscriptor2sky-skill==2.2.1"`。pip 会选择本机对应的 Rust 扩展。只有源码时，先安装同版本的核心 wheel，或在主仓库通过 Rust 构建核心，再执行以下命令。
 
 ```bash
 python -m pip install .
@@ -161,7 +161,7 @@ muscriptor2sky-skill --check
 | `--preview` | 额外打印简谱预览（**默认不打印**） |
 | `--force` | 允许替换已有输出，默认关闭 |
 | `--png` | 额外导出键位谱图片（**默认不导出**） |
-| `--png-mode` | `keys` 键位谱（默认）/ `numbers` 数字谱 |
+| `--png-mode` | `keys` 格子谱（默认）/ `numbers` 简谱 / `both` 格子谱+简谱 |
 | `--png-light` | 图片白底，适合打印 |
 | `--png-max-rows` | 默认 0，每首一张长图。设为正整数可指定每张行数 |
 | `--quiet` | 只输出结果路径 |
@@ -182,6 +182,8 @@ muscriptor2sky-skill --check
 | 「要简谱的图」 | `--png --png-mode numbers` |
 
 ### 图片导出
+
+用 `python -m m2s_skill song.mid --png --png-mode both` 可一次输出 `song.txt`、`song_格子谱.png` 和 `song_简谱.png`。单独导出时也会加对应的图片后缀。分页时按谱种分别编号。
 
 有些场景发 `.txt` 不合适 —— 对方没装 SkyStudio、想打印、想直接发群。
 加 `--png` 会出图片：
@@ -273,6 +275,10 @@ muscriptor 是免费公共服务，会限流。skill 会自动重试两次；
 需要登录的视频（私密、会员）下不了，让用户自己导出音频。
 
 ## 更新日志
+
+### v2.2.1
+
+- 支持 `--png-mode both` 同时导出两种谱。生成的 PNG 带 `_格子谱` 或 `_简谱` 后缀。
 
 ### v2.2.0（2026-12-25）
 
