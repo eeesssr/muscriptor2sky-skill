@@ -129,7 +129,7 @@ def test_incompatible_core_stops_before_download(tmp_path, monkeypatch):
     monkeypatch.setattr(muscriptor2sky, "__version__", "2.2.0")
     monkeypatch.setattr(muscriptor2sky, "CORE_VERSION", "2.2.0")
     monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a, **kw: pytest.fail("不应下载"))
-    with pytest.raises(RuntimeError, match="2.2.1"):
+    with pytest.raises(RuntimeError, match="2.2.2"):
         pipeline.run("https://example.com/test", out_dir=tmp_path)
 
 
@@ -232,3 +232,43 @@ def test_existing_result_and_requested_png_failure(tmp_path, monkeypatch):
     assert main(argv + ["--force", "--png"]) == 1
     assert read_sky(target)[0]["notes"]
     assert main(argv + ["--force"]) == 0
+
+
+def test_low_drift_and_musical_bars_through_skill(tmp_path, monkeypatch, capsys):
+    from muscriptor2sky import render
+    source = tmp_path / "drift.mid"
+    events = [(t, st, 60, v) for i in range(1153)
+              for t, st, v in [(i*480, 144, 90), (i*480+60, 128, 0)]]
+    write_midi_file(source, events, 480, tempo_us=145631)
+    assert main([str(source), "-o", str(tmp_path), "--low-drift"]) == 0
+    assert "最大偏差 2 ms" in capsys.readouterr().out
+    assert len(read_sky(tmp_path / "drift.txt")[0]["notes"]) == 1153
+    src = _midi(tmp_path / "meter.mid", [60]*33, [120*i for i in range(33)])
+    labels = []
+    draw = render._draw_text
+    def capture(d, xy, text, *args, **kwargs):
+        if text.startswith("["):
+            labels.append(text)
+        return draw(d, xy, text, *args, **kwargs)
+    monkeypatch.setattr(render, "_draw_text", capture)
+    exports = pipeline.run(src, out_dir=tmp_path, png=True, png_mode="both")
+    assert len(exports["png"]) == 2
+    assert labels == ["[1]", "[1]", "[2]", "[2]", "[3]"]*2
+
+
+def test_local_sheet_restore_is_offline_and_protected(tmp_path, monkeypatch):
+    from muscriptor2sky import core
+    import json
+    data = [dict(bpm=12000,songNotes=[dict(time=t,key="1Key0") for t in (0,55,220)])]
+    source = tmp_path / "restore.txt"
+    source.write_text(json.dumps(data), encoding="utf8")
+    monkeypatch.setattr(pipeline.F, "prepare_audio", lambda *a,**kw:pytest.fail("no upload"))
+    dest = tmp_path / "restore-restored.mid"
+    args = [str(source), "--offline", "-o",str(tmp_path)]
+    assert main(args) == 0
+    assert [n.dur/96 for n in core.read_midi(dest).notes] == [55,100,100]
+    assert main(args) == 1
+    assert main(args+["--note-ms","130","--force","--png","--png-mode","both","--preview"]) == 0
+    assert [n.dur/96 for n in core.read_midi(dest).notes] == [55,130,130]
+    assert len(list(tmp_path.glob("*.png")))==2
+    assert json.loads(source.read_text(encoding="utf8"))==data

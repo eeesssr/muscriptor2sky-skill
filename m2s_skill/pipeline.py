@@ -22,9 +22,10 @@ import time
 
 from . import fetch as F
 from . import transcribe as T
+from .updates import checked_run
 
 
-CORE_INSTALL = 'python -m pip install -U "muscriptor2sky>=2.2.1,<3"'
+CORE_INSTALL = 'python -m pip install -U "muscriptor2sky>=2.2.2,<3"'
 
 
 def _find_muscriptor2sky():
@@ -43,17 +44,19 @@ def _require_converter():
     import muscriptor2sky
     version = getattr(muscriptor2sky, "__version__", "")
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
-    if (not match or not (2, 2, 1) <= tuple(map(int, match.groups())) < (3, 0, 0)
+    if (not match or not (2, 2, 2) <= tuple(map(int, match.groups())) < (3, 0, 0)
             or getattr(muscriptor2sky, "CORE_VERSION", None) != version
             or not callable(getattr(muscriptor2sky, "convert_file", None))):
-        raise RuntimeError("需要 muscriptor2sky>=2.2.1,<3 和匹配的 Rust 内核，当前为 %s。\n%s"
+        raise RuntimeError("需要 muscriptor2sky>=2.2.2,<3 和匹配的 Rust 内核，当前为 %s。\n%s"
                            % (version or "未知", CORE_INSTALL))
     return version
 
 
+@checked_run()
 def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
                   pitch_level=0, max_poly=0, grid=0.25, want_preview=False,
-                  root=60, transpose='auto', bpm=None, virtual_notes=False, force=False):
+                  root=60, transpose='auto', bpm=None, virtual_notes=False, force=False, low_drift=False,
+                  include_rhythm=False):
     """MIDI -> SkyStudio 琴谱。默认 C 调（pitchLevel=0）。
 
     want_preview=False 时不算简谱预览 —— 用户没要求就别做多余的事。
@@ -77,6 +80,8 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
         root=root,
         transpose=transpose,
         grid=grid,
+        low_drift=low_drift,
+        include_rhythm=include_rhythm,
         max_poly=max_poly,
     )
     notes, info = convert_file(midi_path, out_txt, args)
@@ -93,8 +98,9 @@ def midi_to_sheet(midi_path, out_txt, name=None, author=None, transcribed=None,
     return out
 
 
+@checked_run()
 def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=0,
-                 scale=2.0, title=None, force=False, tempo=None):
+                 scale=2.0, title=None, force=False, tempo=None, rhythm=None, base_path=None):
     """琴谱 txt -> 图片。没装 Pillow 就返回 None，不影响主流程。"""
     if not _find_muscriptor2sky():
         return None
@@ -105,9 +111,9 @@ def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=0,
 
     songs = read_sky(txt_path)
     opts = RenderOptions(mode=mode, light=light, cols_per_row=8, max_rows=max_rows,
-                         scale=scale, title=title, tempo=tempo)
+                         scale=scale, title=title, tempo=tempo, rhythm=rhythm)
     try:
-        return save_sheet(songs, opts, out_png, force=force, source=txt_path)
+        return save_sheet(songs, opts, out_png, force=force, source=txt_path, base_path=base_path)
     except RuntimeError:
         # Pillow 没装。这是可选能力，不该让整条流程失败。
         return None
@@ -115,6 +121,10 @@ def sheet_to_png(txt_path, out_png=None, mode='keys', light=False, max_rows=0,
 
 def is_local_midi(source):
     return not F.looks_like_url(source) and source.lower().endswith(('.mid', '.midi'))
+
+
+def is_local_sheet(source):
+    return not F.looks_like_url(source) and source.lower().endswith('.txt')
 
 
 def _file_stem(title):
@@ -145,19 +155,21 @@ def _check_options(root, transpose, bpm, pitch_level, grid, max_poly, png, png_m
         raise ValueError('--png-max-rows 须为非负整数')
 
 
+@checked_run()
 def run(source, out_dir=None, name=None, author=None, transcribed=None,
         pitch_level=0, max_poly=0, grid=0.25, instruments=None,
         work_dir=None, on_step=None, on_progress=None, on_log=None,
         png=False, png_mode='keys', png_light=False, png_max_rows=0,
-        preview=False, root=60, transpose='auto', bpm=None, virtual_notes=False, force=False):
+        preview=False, root=60, transpose='auto', bpm=None, virtual_notes=False, force=False, low_drift=False,
+        note_ms=None, note_len=None, ppq=480):
     """跑完整流程。
 
-    默认只产出一样东西：SkyStudio 琴谱 .txt。
+    本地 SkyStudio TXT 还原为 MIDI，其余输入默认输出琴谱 TXT。
     简谱预览和图片都是**按需**的，用户没开口就不做。
 
     参数
     ----
-    source : str  视频链接 / 音频文件 / 视频文件 / MIDI 文件
+    source : str  视频链接 / 音频文件 / 视频文件 / MIDI 文件 / 本地琴谱 TXT
     out_dir: str  输出目录（默认当前目录）
     instruments : list  只保留这些乐器，如 ['acoustic_piano']
     work_dir : str  中间文件目录。直接调用 run 会保留音频和 MIDI，供调用方使用。
@@ -172,12 +184,18 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
     _require_converter()
     _check_options(root, transpose, bpm, pitch_level, grid, max_poly, png, png_mode, png_max_rows)
     is_midi_input = is_local_midi(src)
-    if is_midi_input and not os.path.isfile(src):
-        raise RuntimeError("找不到 MIDI 文件 " + src)
+    reverse = is_local_sheet(src)
+    if (is_midi_input or reverse) and not os.path.isfile(src):
+        raise RuntimeError("找不到本地文件 " + src)
+    if not reverse and (note_ms is not None or note_len is not None or ppq != 480):
+        raise ValueError("音长和 PPQ 仅用于还原本地 TXT")
+    if reverse and (bpm is not None or virtual_notes or low_drift or max_poly or pitch_level
+                    or transpose != "auto" or grid != .25 or instruments):
+        raise ValueError("TXT 还原使用谱面起音，请移除仅用于正向转谱的参数")
     out_dir = os.path.abspath(out_dir or os.getcwd())
     os.makedirs(out_dir, exist_ok=True)
     tmp = work_dir
-    if not is_midi_input:
+    if not is_midi_input and not reverse:
         tmp = tmp or tempfile.mkdtemp(prefix='m2s-skill-')
         os.makedirs(tmp, exist_ok=True)
 
@@ -186,6 +204,32 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
             on_step(msg)
 
     result = {'steps': [], 'work_dir': tmp}
+
+    if reverse:
+        from types import SimpleNamespace
+        from muscriptor2sky import core
+        step("在本机还原 MIDI")
+        filename = _file_stem(name or os.path.splitext(os.path.basename(src))[0]) + '-restored.mid'
+        dest = os.path.join(out_dir, filename)
+        args = SimpleNamespace(root=root, ppq=ppq, note_len=note_len, note_ms=note_ms, force=force)
+        info = core.sky_to_midi(src, dest, args)
+        result.update(out=dest, midi=dest, reverse=True, info=info)
+        if preview:
+            sheet = core.read_sky(src)[0]
+            result['preview'] = core.preview([core.SkyNote(t, key, layer) for t, layer, key in sheet['notes']])
+        if png:
+            try:
+                paths = sheet_to_png(src, base_path=dest,
+                                     mode=png_mode, light=png_light, max_rows=png_max_rows,
+                                     title=name, force=force)
+                if not paths:
+                    raise RuntimeError("请检查 Pillow 是否安装")
+                result['png'] = paths
+            except (OSError, ValueError, RuntimeError) as exc:
+                raise RuntimeError(f"导图失败，MIDI 已保存到 {dest}。{exc}") from exc
+        result['elapsed_s'] = round(time.monotonic()-t0, 1)
+        step("完成")
+        return result
 
     if is_midi_input:
         step("输入已经是 MIDI，跳过下载和转谱")
@@ -229,8 +273,8 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
     out_txt = os.path.join(out_dir, _file_stem(name) + '.txt')
     sheet = midi_to_sheet(
         midi_path, out_txt, name=name, author=author, transcribed=transcribed,
-        pitch_level=pitch_level, max_poly=max_poly, grid=grid,
-        want_preview=preview, root=root, transpose=transpose, bpm=bpm, virtual_notes=virtual_notes, force=force,
+        pitch_level=pitch_level, max_poly=max_poly, grid=grid, low_drift=low_drift,
+        include_rhythm=png, want_preview=preview, root=root, transpose=transpose, bpm=bpm, virtual_notes=virtual_notes, force=force,
     )
     result.update(sheet)
     result['midi'] = midi_path
@@ -242,7 +286,7 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
         try:
             written = sheet_to_png(out_txt, mode=png_mode, light=png_light,
                                    max_rows=png_max_rows, title=name, force=force,
-                                   tempo=sheet['info']['tempo'])
+                                   tempo=sheet['info']['tempo'], rhythm=sheet['info'].get('rhythm'))
             if not written:
                 raise RuntimeError("请检查 Pillow 是否安装")
         except (OSError, ValueError, RuntimeError) as exc:
@@ -258,6 +302,10 @@ def run(source, out_dir=None, name=None, author=None, transcribed=None,
 def format_report(r):
     """把结果整理成给用户看的一段中文报告。"""
     info = r.get('info') or {}
+    if r.get('reverse'):
+        lines = [f"已还原 MIDI　{r['out']}", f"还原首曲，共 {info['notes']} 个输入音符"]
+        lines.extend(r.get('png', []))
+        return '\n'.join(lines)
     st = info.get('stat') or {}
     mel = info.get('melody') or {}
     lines = []
@@ -287,6 +335,8 @@ def format_report(r):
         st.get('merged', 0), st.get('dropped', 0)))
     if 'playability' in info:
         lines.append('旋律可弹性 %.1f%%' % info['playability'])
+    if 'max_drift_ms' in info:
+        lines.append('量化后网格对齐的最大偏差 %d ms' % info['max_drift_ms'])
     if 'unit_ms' in info:
         lines.append('时间网格 %d ms，%s' % (
             info['unit_ms'], '间隔校验通过' if info.get('grid_ok') else '可能不兼容 SkyStudio，建议尝试 --grid 0.25'))

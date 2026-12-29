@@ -28,3 +28,19 @@ def live_enabled(request):
     if not T.check_server():
         pytest.skip('转谱服务当前不可用')
     return True
+
+
+@pytest.fixture(autouse=True)
+def local_package_index(monkeypatch):
+    """The ordinary test suite must not query PyPI, even on a connected host."""
+    from m2s_skill import updates
+    import io
+    import json
+
+    def index(req, timeout):
+        name = req.full_url.rstrip("/").split("/")[-1]
+        assert name in (updates.CORE, updates.SKILL)
+        files = [{"filename": name.replace("-", "_") + "-1.0.0.tar.gz", "yanked": False}]
+        return io.BytesIO(json.dumps({"name": name, "files": files}).encode())
+
+    monkeypatch.setattr(updates, "urlopen", index)
